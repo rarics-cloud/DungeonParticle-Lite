@@ -75797,6 +75797,126 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
 }
 #lite-mode-back-wrap #mode-select-back:active { transform: translateY(1px); background: #33465e; }
 
+/* ============================================================================
+   BUILD 20261224.5 — ① 로비 재구성(ㅁㅁㅁ 타일 + 전체 폭 게임시작) ② 장비 모달
+   ③ 엄지 아크: 조이스틱 중하단 중앙 · 물약 11시 · 스킬 1시
+   ============================================================================ */
+/* ① 로비: 상단 3개 정사각 아이콘+라벨 타일(도감·장비·옵션) + 하단 전체 폭 게임시작 */
+#lobby-menu { display: flex !important; flex-direction: column !important; gap: 8px !important; }
+.lite-lobby-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#lobby-menu .lite-lobby-tile {
+  flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+  aspect-ratio: 1 / 1; padding: 8px 4px; text-align: center;
+}
+#lobby-menu .lite-lobby-tile:hover, #lobby-menu .lite-lobby-tile:focus-visible,
+#lobby-menu .lite-lobby-tile.selected { transform: translateY(-1px); }
+.lite-lobby-tile .lobby-icon { width: 48px; height: 48px; }
+.lite-lobby-tile .lobby-icon .dp-ico { width: 32px; height: 32px; }
+.lite-lobby-tile .lobby-name { font-size: 13.5px; letter-spacing: 0.08em; line-height: 1.1; }
+#lobby-menu .lite-lobby-start {
+  flex-direction: row; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; min-height: 58px; padding: 8px 12px; text-align: center;
+  background: #243247; border-color: #f2c66d;
+}
+#lobby-menu .lite-lobby-start:hover, #lobby-menu .lite-lobby-start:focus-visible,
+#lobby-menu .lite-lobby-start.selected { transform: translateY(-1px); background: #2c3d55; border-color: #ffd98a; }
+#lobby-menu .lite-lobby-start .lobby-name { font-size: 17px; letter-spacing: 0.1em; }
+#lobby-menu .lite-lobby-start .lobby-icon.lobby-icon-hero { width: 34px; height: 40px; }
+
+/* ② 장비 모달 */
+#lite-equip-modal.lite-overlay { align-items: center; justify-content: center; padding: 10px; }
+#lite-equip-modal.hidden { display: none !important; }
+.lite-equip-box {
+  width: min(94vw, 400px); max-height: calc(100dvh - 20px);
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 12px; overflow: hidden;
+  font-family: 'DungGeunMo', 'Courier New', 'Noto Sans KR', monospace; color: #e2e8f0;
+}
+.lite-equip-head { display: flex; align-items: center; gap: 8px; border-bottom: 2px solid #35465b; padding-bottom: 6px; flex: 0 0 auto; }
+.lite-equip-kicker { font-size: 9px; font-weight: 900; letter-spacing: 0.14em; color: #fcd477; white-space: nowrap; }
+.lite-equip-title { flex: 1 1 auto; font-size: 16px; font-weight: 900; letter-spacing: 0.08em; color: #f8d78b; }
+.lite-equip-close {
+  width: 30px; height: 28px; border: 2px solid #718096; background: #26364a; color: #e2e8f0;
+  font-size: 13px; font-weight: 900; cursor: pointer; touch-action: manipulation; padding: 0;
+  box-shadow: inset 0 0 0 2px #0b111b, 1px 1px 0 #05070c;
+}
+.lite-equip-close:active { transform: translateY(1px); background: #33465e; }
+.lite-equip-stage {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
+  background: #0b111b; border: 2px solid #35465b; box-shadow: inset 0 0 0 2px #16202f;
+  padding: 6px 8px; min-height: 138px;
+}
+#lite-equip-modal .lite-equip-stage canvas {
+  width: 100px; height: 122px; flex: 0 0 100px; display: block; margin: 0;
+  image-rendering: pixelated; filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.22));
+}
+#lite-equip-slots { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.lite-eq-slot {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; min-width: 0;
+  padding: 4px 6px; text-align: left; cursor: pointer; touch-action: manipulation;
+  background: #131d2c; border: 2px solid #3d4d63; color: #e2e8f0;
+  box-shadow: inset 0 0 0 1px #0b111b;
+}
+.lite-eq-slot:active { transform: translateY(1px); }
+.lite-eq-slot-k { font-size: 8px; font-weight: 900; letter-spacing: 0.12em; color: #7f93ad; line-height: 1.1; }
+.lite-eq-slot-v { display: flex; align-items: center; gap: 2px; min-width: 0; max-width: 100%; font-size: 10.5px; font-weight: 900; color: #f1d69c; line-height: 1.25; }
+.lite-eq-slot-v b { font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lite-eq-slot-v .dp-ico { margin: 0 !important; flex: 0 0 auto; }
+.lite-eq-slot.empty .lite-eq-none { color: #64748b; font-weight: 800; }
+.lite-equip-tabs { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.lite-equip-tab {
+  padding: 7px 4px; font-size: 12px; font-weight: 900; letter-spacing: 0.04em;
+  background: #182333; border: 2px solid #526078; color: #cbd5e1; cursor: pointer; touch-action: manipulation;
+  box-shadow: inset 0 0 0 2px #0b111b, 2px 2px 0 #090d14;
+}
+.lite-equip-tab.active { background: #2b3d55; border-color: #f2c66d; color: #fff7e0; }
+.lite-equip-tab:active { transform: translateY(1px); }
+.lite-equip-list {
+  flex: 1 1 auto; min-height: 0; max-height: 40vh; overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; touch-action: pan-y; display: flex; flex-direction: column; gap: 5px; padding-right: 2px;
+}
+.lite-eq-row {
+  display: flex; align-items: center; gap: 8px; width: 100%; flex: 0 0 auto; min-height: 50px;
+  text-align: left; background: #0c1420; border: 2px solid #40516a; padding: 6px 8px; color: #e2e8f0;
+  cursor: pointer; touch-action: manipulation;
+}
+.lite-eq-row:active { transform: translateY(1px); }
+.lite-eq-row.equipped { border-color: #f2c66d; background: #1b2a3e; box-shadow: inset 0 0 0 1px #4a3517; }
+.lite-eq-row.locked { opacity: 0.55; border-color: #273244; background: #080d15; cursor: default; }
+.lite-eq-ic { flex: 0 0 26px; display: flex; align-items: center; justify-content: center; }
+.lite-eq-ic .dp-ico { width: 22px; height: 22px; margin: 0; }
+.lite-eq-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.lite-eq-name { font-size: 12px; font-weight: 900; color: #f1d69c; line-height: 1.2; }
+.lite-eq-row.locked .lite-eq-name { color: #64748b; }
+.lite-eq-eff { font-size: 9.5px; font-weight: 700; color: #8fd6b2; line-height: 1.3; }
+.lite-eq-row.locked .lite-eq-eff { color: #64748b; }
+.lite-eq-state {
+  flex: 0 0 auto; font-size: 10px; font-weight: 900; padding: 4px 7px; white-space: nowrap;
+  background: #79551e; border: 1px solid #d5a84f; color: #fff0c7;
+}
+.lite-eq-row.equipped .lite-eq-state { background: #14532d; border-color: #4ade80; color: #bbf7d0; }
+.lite-eq-lock { flex: 0 0 auto; font-size: 12px; opacity: 0.7; }
+.lite-equip-hint { flex: 0 0 auto; text-align: center; font-size: 9.5px; font-weight: 800; color: #7f93ad; letter-spacing: 0.02em; }
+
+/* ③ 엄지 아크 — 조이스틱은 중하단 중앙(드래그 중엔 손가락을 따라가고 놓으면 중앙 복귀),
+      물약(HP)은 11시 · 스킬은 1시 방향에 고정 원형 버튼으로 대칭 배치 (조이스틱 중심 (50%, 100%-108px) 기준)
+      · 좌우 ±68px, 위로 118px → 중심 반지름 136px(조이스틱 반지름 54 + 스킬 반지름 56 + 여유 26px) */
+#lite-joy {
+  left: 50%;
+  top: calc(100% - 108px - env(safe-area-inset-bottom, 0px));
+}
+#lite-actions { inset: 0; display: block; }
+#lite-potbtn {
+  position: absolute;
+  left: calc(50% - 97px);
+  top: calc(100% - 255px - env(safe-area-inset-bottom, 0px));
+}
+#lite-skillbtn {
+  position: absolute;
+  left: calc(50% + 12px);
+  top: calc(100% - 282px - env(safe-area-inset-bottom, 0px));
+}
+
 </style>
 <!-- ============================================================================
      DUNGEON PARTICLE LITE v0.2.0 — portrait one-hand layer markup (overlay on the real v3.8.0 engine)
@@ -75827,6 +75947,27 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     </div>
   </div>
 </div>
+<!-- BUILD 20261224.5 : 장비(로드아웃) 모달 — 로비 상점을 대체. 위쪽 캐릭터 미리보기 + 무기/방어구/장신구 탭 -->
+<div id="lite-equip-modal" class="lite-overlay hidden" role="dialog" aria-modal="true" aria-label="장비" onclick="if(event.target===this) liteCloseEquip()">
+  <div class="pixel-dialog-box lite-equip-box">
+    <div class="lite-equip-head">
+      <span class="lite-equip-kicker">MERCENARY · EQUIPMENT</span>
+      <span class="lite-equip-title">장비</span>
+      <button type="button" class="lite-equip-close" onclick="liteCloseEquip()" aria-label="닫기">✕</button>
+    </div>
+    <div class="lite-equip-stage">
+      <canvas id="inventory-character" width="100" height="122" aria-hidden="true"></canvas>
+      <div id="lite-equip-slots"></div>
+    </div>
+    <div id="lite-equip-tabs" class="lite-equip-tabs">
+      <button type="button" class="lite-equip-tab active" data-eq-tab="weapon" onclick="liteEquipTab('weapon')">무기</button>
+      <button type="button" class="lite-equip-tab" data-eq-tab="armor" onclick="liteEquipTab('armor')">방어구</button>
+      <button type="button" class="lite-equip-tab" data-eq-tab="accessory" onclick="liteEquipTab('accessory')">장신구</button>
+    </div>
+    <div id="lite-equip-list" class="lite-equip-list"></div>
+    <div id="lite-equip-hint" class="lite-equip-hint"></div>
+  </div>
+</div>
 <script id="lite-script">
 /* ============================================================================
    DUNGEON PARTICLE LITE v0.2.0 — portrait one-hand layer on top of the real v3.8.0 engine
@@ -75840,7 +75981,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   'use strict';
 
   var LITE_VERSION = 'v0.2.0';
-  var LITE_BUILD = '20261224.4';
+  var LITE_BUILD = '20261224.5';
   var COMBO_WINDOW_MS_CFG = 2000; // BUILD 20261224.2: 3.0s → 2.0s combo window
   var LITE_BADGE = 'LITE ' + LITE_VERSION + ' · BUILD ' + LITE_BUILD;
   var FULL_GAME_URL = 'https://rarics-cloud.github.io/DungeonParticle/';
@@ -75900,16 +76041,90 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     joyTarget: { x: 0, y: 0 },
     paused: false,
     wallet: parseInt(lsGet(LS_WALLET, '0'), 10) || 0,
-    stock: (function () { try { var o = JSON.parse(lsGet(LS_STOCK, '{"hp":0,"mp":0}')); return { hp: o.hp | 0, mp: o.mp | 0 }; } catch (e) { return { hp: 0, mp: 0 }; } })(),
+    stock: (function () { try { var o = JSON.parse(lsGet(LS_STOCK, '{"hp":0}')); return { hp: o.hp | 0 }; } catch (e) { return { hp: 0 }; } })(),
     last: {},
     bootDone: false,
-    warned: false
+    warned: false,
+    equipOpen: false
   };
-  function saveStock() { lsSet(LS_STOCK, JSON.stringify(LT.stock)); }
+  function saveStock() { lsSet(LS_STOCK, JSON.stringify({ hp: LT.stock.hp | 0 })); }
   function saveWallet() { lsSet(LS_WALLET, String(Math.max(0, Math.floor(LT.wallet)))); }
   function $(id) { return document.getElementById(id); }
   function nowMs() { return performance.now(); }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  /* ---------------------------------------------------------------- BUILD 20261224.5 : Lite 에는 MP(마나)가 없다 — MP 포션을 완전히 제거한다 */
+  // 상점·보상·인벤토리 슬롯·퀵슬롯 어디에도 MP 포션이 남지 않도록 엔진의 소모품 목록/슬롯/맵에서 삭제한다 (HP 포션은 그대로).
+  // · CONSUMABLES: 상점(정비 상점)·소모품 탭 목록   · CONSUMABLE_SLOT_IDS/consumSlots: 1번 HP 슬롯만 유지
+  function liteInstallNoMpPotion() {
+    try {
+      if (typeof CONSUMABLES !== 'undefined' && Array.isArray(CONSUMABLES)) {
+        for (var i = CONSUMABLES.length - 1; i >= 0; i--) {
+          if (CONSUMABLES[i] && CONSUMABLES[i].id === 'mp_potion') CONSUMABLES.splice(i, 1);
+        }
+      }
+    } catch (e) {}
+    try { if (typeof CONSUMABLE_MAP !== 'undefined' && CONSUMABLE_MAP) delete CONSUMABLE_MAP.mp_potion; } catch (e) {}
+    try {
+      if (typeof CONSUMABLE_SLOT_IDS !== 'undefined' && Array.isArray(CONSUMABLE_SLOT_IDS)) {
+        var k = CONSUMABLE_SLOT_IDS.indexOf('mp_potion');
+        if (k >= 0) CONSUMABLE_SLOT_IDS.splice(k, 1);
+      }
+    } catch (e) {}
+    try { if (typeof consumSlots !== 'undefined') consumSlots = ['hp_potion']; } catch (e) {}
+    try { if (typeof consumables !== 'undefined' && consumables) consumables.mp_potion = 0; } catch (e) {}
+  }
+  liteInstallNoMpPotion();
+
+  /* ---------------------------------------------------------------- BUILD 20261224.5 : 구미호 도감 스프라이트 — 새 인게임 시트(DP_GM_SHEET_NORMAL) 0행 0열 프레임 */
+  // 엔진의 옛 부위 조립 도트(DP_GM_BODY/DP_GM_TAIL) 대신, 72×72 셀의 정면 대기 프레임(sx=0, sy=0)을 nearest-neighbor 로 그려
+  // 불투명 몸통 영역(셀 기준 x5..65, y24..68)이 도감 카드(48×48) 정중앙에 오도록 맞춘다.
+  function litePaintGumihoCodex(cv) {
+    try {
+      var img = (typeof DP_GM_SHEET_NORMAL !== 'undefined') ? DP_GM_SHEET_NORMAL : null;
+      if (!img) return false;
+      var c2 = cv.getContext('2d');
+      if (!c2) return false;
+      var cell = (typeof DP_GM_SHEET_CELL !== 'undefined' && DP_GM_SHEET_CELL) ? DP_GM_SHEET_CELL : 72;
+      var draw = function () {
+        var w = cv.width, h = cv.height;
+        c2.clearRect(0, 0, w, h);
+        if (!img.complete || !img.naturalWidth) return;
+        c2.imageSmoothingEnabled = false;
+        var bx = 5, by = 24, bw = 61, bh = 45;
+        var scale = Math.min(w / bw, h / bh);
+        var dw = Math.round(cell * scale), dh = Math.round(cell * scale);
+        var dx = Math.round((w - bw * scale) / 2 - bx * scale);
+        var dy = Math.round((h - bh * scale) / 2 - by * scale);
+        c2.drawImage(img, 0, 0, cell, cell, dx, dy, dw, dh);   // frame 0 · 72×72 셀 · nearest-neighbor
+      };
+      draw();
+      if (!img.complete) { try { img.addEventListener('load', draw, { once: true }); } catch (e) {} }
+      return true;
+    } catch (e) { return false; }
+  }
+  function liteInstallGumihoCodexSprite() {
+    try {
+      var nativePaint = window.paintSpriteToCanvas;
+      if (typeof nativePaint !== 'function' || nativePaint.__liteGmCodex) return;
+      var wrapped = function (cv, key) {
+        if (key === 'gumiho' && cv) {
+          try { if (litePaintGumihoCodex(cv)) return; } catch (e) {}
+        }
+        return nativePaint.apply(this, arguments);
+      };
+      wrapped.__liteGmCodex = true;
+      window.paintSpriteToCanvas = wrapped;
+    } catch (e) {}
+  }
+  liteInstallGumihoCodexSprite();
+
+  // 장비 모달의 캐릭터 미리보기 캔버스 id('inventory-character')를 Lite 모달이 차지하도록
+  // 엔진 인벤토리 모달(숨김) 안의 같은 id 캔버스를 옛 id로 바꿔 둔다 (drawInventoryCharacter 는 getElementById 사용).
+  try {
+    var _legacyInvCanvas = document.querySelector('#inventory-modal #inventory-character');
+    if (_legacyInvCanvas) _legacyInvCanvas.id = 'inventory-character-legacy';
+  } catch (e) {}
 
   /* ---------------------------------------------------------------- portrait frame */
   function computeFrameSize() {
@@ -76154,7 +76369,13 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
 
   /* ---------------------------------------------------------------- lobby / mode select (trimmed to Lite) */
   var origLobbyExitToTitle = window.lobbyExitToTitle;
+  var origMoveLobbySelection = window.moveLobbySelection;
+  window.moveLobbySelection = function (delta) {
+    if (LT.equipOpen) return;   // BUILD 20261224.5 : 장비 모달이 열려 있으면 로비 선택 이동을 막는다
+    if (origMoveLobbySelection) origMoveLobbySelection(delta);
+  };
   window.lobbyExitToTitle = function () {
+    if (LT.equipOpen) { window.liteCloseEquip(); return; }   // 모달이 열려 있으면 ESC 는 모달 닫기
     try {
       var sm = document.getElementById('adv-shop-modal');
       if (sm && !sm.classList.contains('hidden')) closeAdventureShop();
@@ -76172,9 +76393,8 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     try { liteRenderLobby(); } catch (e) {}
     try { drawLobbyHeroIcon(); } catch (e) {}
     try {
-      // in the lobby the saved prep potion stock is mirrored in the consumable slots
+      // in the lobby the saved prep potion stock is mirrored in the consumable slots (Lite: HP potion only)
       consumables.hp_potion = LT.stock.hp | 0;
-      consumables.mp_potion = LT.stock.mp | 0;
       renderConsumableHUD();
     } catch (e) {}
   };
@@ -76199,46 +76419,45 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
         + '<div class="lite-lobby-ver">' + LITE_BADGE + ' · real v3.8.0 engine</div>';
     }
     var heroMarkup = '<span class="lobby-icon lobby-icon-hero"><canvas id="lobby-hero-canvas" class="lobby-hero-canvas" width="30" height="36" aria-hidden="true"></canvas></span>';
+    // BUILD 20261224.5 : 로비 재구성 — 상단 ㅁㅁㅁ(도감·장비·옵션 정사각 아이콘 타일) + 하단 전체 폭 게임시작
+    //   · 나가기 버튼 제거 · 타일 설명 문구 제거 · 상점 → 장비(로드아웃) 모달로 교체
     menu.innerHTML =
-      '<button type="button" class="lobby-btn selected" data-lobby="start" onclick="lobbyStartGame()">' + heroMarkup +
-        '<span class="lobby-copy"><span class="lobby-name">게임 시작</span><span class="lobby-desc">서바이벌 · 보스러시</span></span></button>' +
-      '<button type="button" class="lobby-btn" data-lobby="codex" onclick="lobbyOpenCodex()">' +
-        '<span class="lobby-icon"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-book"/></svg></span>' +
-        '<span class="lobby-copy"><span class="lobby-name">도감</span><span class="lobby-desc">적(일반·보스) · 장비 · 스킬 유형</span></span></button>' +
-      '<button type="button" class="lobby-btn" data-lobby="shop" onclick="lobbyOpenShop()">' +
-        '<span class="lobby-icon"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-pack"/></svg></span>' +
-        '<span class="lobby-copy"><span class="lobby-name">상점</span><span class="lobby-desc">골드로 장비 · 포션 구매</span></span></button>' +
-      '<button type="button" class="lobby-btn" data-lobby="options" onclick="lobbyOpenOptions()">' +
-        '<span class="lobby-icon"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-gear"/></svg></span>' +
-        '<span class="lobby-copy"><span class="lobby-name">옵션</span><span class="lobby-desc">키 설정 · 화면 시야 · 소리 · 전체화면</span></span></button>' +
-      '<button type="button" class="lobby-btn" data-lobby="exit" onclick="lobbyQuitGame()">' +
-        '<span class="lobby-icon"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-door"/></svg></span>' +
-        '<span class="lobby-copy"><span class="lobby-name">나가기</span><span class="lobby-desc">타이틀 화면으로 돌아갑니다</span></span></button>';
-    try { lobbyIndex = 0; updateLobbySelection(); } catch (e) {}
+      '<div class="lite-lobby-row">' +
+        '<button type="button" class="lobby-btn lite-lobby-tile" data-lobby="codex" onclick="lobbyOpenCodex()">' +
+          '<span class="lobby-icon"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-book"/></svg></span>' +
+          '<span class="lobby-name">도감</span></button>' +
+        '<button type="button" class="lobby-btn lite-lobby-tile" data-lobby="equip" onclick="liteOpenEquipFromLobby()">' +
+          '<span class="lobby-icon"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-sword"/></svg></span>' +
+          '<span class="lobby-name">장비</span></button>' +
+        '<button type="button" class="lobby-btn lite-lobby-tile" data-lobby="options" onclick="lobbyOpenOptions()">' +
+          '<span class="lobby-icon"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-gear"/></svg></span>' +
+          '<span class="lobby-name">옵션</span></button>' +
+      '</div>' +
+      '<button type="button" class="lobby-btn lite-lobby-start selected" data-lobby="start" onclick="lobbyStartGame()">' + heroMarkup +
+        '<span class="lobby-copy"><span class="lobby-name">게임시작</span></span></button>';
+    // 기본 선택 = 게임시작 버튼(마지막 카드). 좌우 방향키로 도감 → 장비 → 옵션 순서 이동
+    try { lobbyIndex = 3; updateLobbySelection(); } catch (e) {}
   }
 
   window.confirmLobbySelection = function () {
+    if (LT.equipOpen) return;   // BUILD 20261224.5 : 장비 모달이 열려 있으면 로비 확인(Enter/A)은 무시
     var cards = document.querySelectorAll('#lobby-menu .lobby-btn');
     var card = cards[lobbyIndex];
     if (!card) return;
     var a = card.dataset.lobby;
     if (a === 'start') window.lobbyStartGame();
     else if (a === 'codex') window.lobbyOpenCodex();
-    else if (a === 'shop') window.lobbyOpenShop();
+    else if (a === 'equip') window.liteOpenEquipFromLobby();
     else if (a === 'options') window.lobbyOpenOptions();
-    else window.lobbyExitToTitle();
   };
   window.lobbyQuitGame = function () {
-    // "나가기" in Lite returns to the title screen instead of closing the browser window
+    // 나가기 버튼은 제거했지만, 외부 호출은 타이틀 화면으로 돌려 보낸다
     try { window.lobbyExitToTitle(); } catch (e) {}
   };
 
+  // BUILD 20261224.5 : 로비의 '상점' 은 '장비' 로 교체됐다 — 옛 호출도 장비 모달로 연결
   window.lobbyOpenShop = function () {
-    if (!lobbyActive || nowMs() < uiTransitionLockUntil) return;
-    uiTransitionLockUntil = nowMs() + 300;
-    try { if (typeof advProgress !== 'undefined' && advProgress) advProgress.hero = null; } catch (e) {}
-    try { openAdventureShop('lobby'); } catch (e) { console.warn(e); }
-    try { playSound('magic'); } catch (e) {}
+    window.liteOpenEquipFromLobby();
   };
 
   window.openAdventureShop = function (ctx) {
@@ -76273,19 +76492,17 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     orig.buyAdvShopConsumable(id);
     if (gold < g0) {
       if (id === 'hp_potion') LT.stock.hp += 1;
-      else if (id === 'mp_potion') LT.stock.mp += 1;
       saveStock();
       try { LT.wallet = Math.max(0, Math.floor(gold)); saveWallet(); } catch (e) {}
     }
   };
 
   function liteApplyPotionStock() {
-    var h = LT.stock.hp | 0, m = LT.stock.mp | 0;
-    if (h <= 0 && m <= 0) return;
+    var h = LT.stock.hp | 0;
+    if (h <= 0) return;
     try {
-      if (h > 0) consumables.hp_potion = Math.min(20, (getConsumableCount('hp_potion') | 0) + h);
-      if (m > 0) consumables.mp_potion = Math.min(20, (getConsumableCount('mp_potion') | 0) + m);
-      LT.stock.hp = 0; LT.stock.mp = 0; saveStock();
+      consumables.hp_potion = Math.min(20, (getConsumableCount('hp_potion') | 0) + h);
+      LT.stock.hp = 0; saveStock();
       renderConsumableHUD();
     } catch (e) {}
   }
@@ -76408,6 +76625,8 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     try { joyVec.x = 0; joyVec.y = 0; } catch (e) {}
     if (mode === 'boss_rush') liteShuffleBossOrder();
     try { setGameMode(mode); } catch (e) { console.warn(e); }
+    // BUILD 20261224.5 : setGameMode(resetPlayerProgress)가 equipped 를 기본 장비로 되돌리므로 그 뒤에 장비 모달 세팅을 다시 반영
+    liteReapplyEquipLoadout();
     try { selectSkillTree(LT.type, true); } catch (e) {}
     liteApplyPotionStock();
     LT.inRun = true;
@@ -76528,6 +76747,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     }
     orig.restartHordeGame();
     if (gameMode === 'horde') {
+      liteReapplyEquipLoadout();   // BUILD 20261224.5 : 재시작(setGameMode) 뒤에도 장비 모달 세팅 유지
       LT.stage = 'idle'; LT.windowEnd = 0; LT.cdEnd = 0; LT.spinHeld = false; LT.chasing = false; LT.zHoldAutoUntil = 0;
       LT.inRun = true;
       try { selectSkillTree(LT.type, true); } catch (e) {}
@@ -76579,6 +76799,173 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
       openInventory();
     } catch (e) {}
   };
+
+  /* ---------------------------------------------------------------- BUILD 20261224.5 : 장비(로드아웃) 모달 */
+  // 로비 상점을 대체하는 Lite 장비 화면. 인게임 '가방' 버튼과 일시정지 메뉴의 '인벤토리 · 장비' 도
+  // 이 모달을 연다 (openInventory 오버라이드).
+  //   · 위: 은발용병 장착 미리보기(엔진 drawInventoryCharacter — 무기 오라·무기 실루엣·장신구 링·검기 아크)
+  //   · 아래: 무기 / 방어구 / 장신구 탭 → 해금된 장비를 탭해서 장착 · 장착 중인 장비를 다시 탭하면 해제
+  //   · 구매·골드 벽 없음. 해금은 보스 처치(advProgress.cleared → advStageRewardKeys → unlockEquipKey)·
+  //     보스러시 해금(잔불의 망토)·정비 상점 구매 등 기존 규칙을 그대로 따른다.
+  //   · 장착 상태는 엔진의 equipped + bossLoadout(localStorage)을 함께 갱신해 서바이벌·보스러시 모두 적용된다.
+  // BUILD 20261224.5 : 로드아웃 재적용 — setGameMode 가 equipped/inventoryItems 를 기본값으로 되돌린 뒤에도
+  //   장비 모달에서 고른 세팅(무기·방어구·장신구)이 서바이벌·보스러시 런에 그대로 적용되도록 한다.
+  function liteReapplyEquipLoadout() {
+    try {
+      applyBossLoadoutToRun();
+      if (player && player.maxHp > 0 && player.hp > player.maxHp) player.hp = player.maxHp;
+      updateHUD();
+    } catch (e) {}
+  }
+
+  var LITE_EQ_TAB = 'weapon';
+  var liteEquipCharRaf = null;
+
+  function liteDrawEquipChar() {
+    try {
+      var pd = player.dir;
+      player.dir = 'down';
+      drawInventoryCharacter(performance.now());
+      player.dir = pd;
+    } catch (e) {}
+  }
+  function liteStartEquipCharLoop() {
+    if (liteEquipCharRaf) return;
+    var step = function () {
+      if (!LT.equipOpen) { liteEquipCharRaf = null; return; }
+      liteDrawEquipChar();
+      liteEquipCharRaf = requestAnimationFrame(step);
+    };
+    liteEquipCharRaf = requestAnimationFrame(step);
+  }
+
+  window.liteOpenEquipFromLobby = function () {
+    if (!lobbyActive || nowMs() < uiTransitionLockUntil) return;
+    uiTransitionLockUntil = nowMs() + 300;
+    try { playSound('magic'); } catch (e) {}
+    window.liteOpenEquipModal();
+  };
+
+  window.liteOpenEquipModal = function () {
+    var ov = $('lite-equip-modal');
+    if (!ov || LT.equipOpen) return;
+    LT.equipOpen = true;
+    LT.paused = true;
+    try { isPaused = true; } catch (e) {}
+    try { if (typeof keys === 'object' && keys) Object.keys(keys).forEach(function (k) { delete keys[k]; }); } catch (e) {}
+    ov.classList.remove('hidden');
+    liteRenderEquipModal();
+    liteStartEquipCharLoop();
+    try { playSound('click'); } catch (e) {}
+  };
+
+  window.liteCloseEquip = function () {
+    var ov = $('lite-equip-modal');
+    if (ov) ov.classList.add('hidden');
+    if (!LT.equipOpen) return;
+    LT.equipOpen = false;
+    LT.paused = false;
+    liteEquipCharRaf = null;
+    try {
+      if (lobbyActive) { isPaused = true; lastTime = nowMs(); }
+      else if (liteInRunSafe()) { isPaused = false; lastTime = nowMs(); }
+    } catch (e) {}
+    try { playSound('slash'); } catch (e) {}
+  };
+
+  window.liteEquipTab = function (tab) {
+    if (tab !== 'weapon' && tab !== 'armor' && tab !== 'accessory') return;
+    if (LITE_EQ_TAB === tab) return;
+    LITE_EQ_TAB = tab;
+    try { playSound('slash'); } catch (e) {}
+    liteRenderEquipModal();
+  };
+
+  function liteApplyEquipSlot(slot, key) {
+    try {
+      bossLoadout[slot] = key || null;
+      saveBossLoadout();
+      applyBossLoadoutToRun();   // equipped 를 bossLoadout 으로 다시 맞춤(+ 인벤토리 보관 · recalcMaxHp · updateHUD)
+      return true;
+    } catch (e) { return false; }
+  }
+
+  window.liteEquipTap = function (key) {
+    var def = (typeof EQUIP_DEF_MAP !== 'undefined') ? EQUIP_DEF_MAP[key] : null;
+    if (!def) return;
+    if (typeof isEquipUnlocked === 'function' && !isEquipUnlocked(key)) return;
+    var on = (eqKey(def.type) === key);
+    if (liteApplyEquipSlot(def.type, on ? null : key)) {
+      try { playSound(on ? 'slash' : 'levelup'); } catch (e) {}
+      liteRenderEquipModal();
+    }
+  };
+
+  window.liteEquipUnequip = function (slot) {
+    if (slot !== 'weapon' && slot !== 'armor' && slot !== 'accessory') return;
+    if (!eqKey(slot)) return;
+    if (liteApplyEquipSlot(slot, null)) {
+      try { playSound('slash'); } catch (e) {}
+      liteRenderEquipModal();
+    }
+  };
+
+  function liteRenderEquipModal() {
+    var slotsEl = $('lite-equip-slots');
+    var listEl = $('lite-equip-list');
+    if (!slotsEl || !listEl) return;
+    var slotDefs = [['weapon', '무기'], ['armor', '방어구'], ['accessory', '장신구']];
+    slotsEl.innerHTML = slotDefs.map(function (s) {
+      var k = eqKey(s[0]);
+      var def = k ? EQUIP_DEF_MAP[k] : null;
+      var txt = def ? (uiIconHtml(def.icon, 14) + '<b>' + def.name + '</b>') : '<span class="lite-eq-none">없음</span>';
+      return '<button type="button" class="lite-eq-slot' + (def ? '' : ' empty') + '" onclick="liteEquipUnequip(\'' + s[0] + '\')" aria-label="' + s[1] + ' 해제">'
+        + '<span class="lite-eq-slot-k">' + s[1] + '</span><span class="lite-eq-slot-v">' + txt + '</span></button>';
+    }).join('');
+    document.querySelectorAll('#lite-equip-tabs .lite-equip-tab').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.eqTab === LITE_EQ_TAB);
+    });
+    var defs = EQUIPMENT_DEFS.filter(function (d) { return d.type === LITE_EQ_TAB; });
+    var curKey = eqKey(LITE_EQ_TAB);
+    defs.sort(function (a, b) {
+      var ua = isEquipUnlocked(a.key) ? 0 : 1, ub = isEquipUnlocked(b.key) ? 0 : 1;
+      if (ua !== ub) return ua - ub;
+      if (!!a.base !== !!b.base) return a.base ? -1 : 1;
+      return 0;
+    });
+    var unlockedN = 0;
+    listEl.innerHTML = defs.map(function (d) {
+      var open = isEquipUnlocked(d.key);
+      if (!open) {
+        var hint = d.lockHint || '';
+        if (!hint) {
+          if (d.key === 'ember_cloak') hint = '보스러시 샐러맨더킹 처치 시 해금';
+          else {
+            try {
+              var stg = advBossRewardStage(d.key);
+              hint = (stg && stg.bossName) ? (stg.bossName + ' 처치 시 해금') : '정비 상점에서 골드로 해금';
+            } catch (e) { hint = '정비 상점에서 골드로 해금'; }
+          }
+        }
+        return '<div class="lite-eq-row locked"><span class="lite-eq-ic">' + uiIconHtml(d.icon, 22) + '</span>'
+          + '<span class="lite-eq-info"><span class="lite-eq-name">???</span><span class="lite-eq-eff">' + hint + '</span></span>'
+          + '<span class="lite-eq-lock">🔒</span></div>';
+      }
+      unlockedN++;
+      var on = (curKey === d.key);
+      return '<button type="button" class="lite-eq-row' + (on ? ' equipped' : '') + '" onclick="liteEquipTap(\'' + d.key + '\')">'
+        + '<span class="lite-eq-ic">' + uiIconHtml(d.icon, 22) + '</span>'
+        + '<span class="lite-eq-info"><span class="lite-eq-name">' + d.name + '</span><span class="lite-eq-eff">' + d.effect + '</span></span>'
+        + '<span class="lite-eq-state">' + (on ? '장착 중 ✓' : '장착') + '</span></button>';
+    }).join('');
+    var hintEl = $('lite-equip-hint');
+    if (hintEl) hintEl.textContent = '해금 ' + unlockedN + ' / ' + defs.length + ' · 탭해서 장착, 장착 중인 장비를 다시 탭하면 해제';
+    liteDrawEquipChar();
+  }
+
+  // Lite 에서 인벤토리는 항상 이 장비 모달로 연다 (엔진 #inventory-modal 은 Lite 에서 쓰지 않는다)
+  window.openInventory = function () { window.liteOpenEquipModal(); };
+  window.closeInventory = function () { window.liteCloseEquip(); };
 
   /* ---------------------------------------------------------------- run state helpers */
   function liteInRunSafe() {
@@ -77104,9 +77491,27 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   /* ---------------------------------------------------------------- BUILD 20261224.4 : 표시 문구 '호드' → '서바이벌' */
   // 모드 id('horde')·함수/변수 이름은 그대로 두고, 화면에 그려지는 텍스트 노드·aria/title 만 바꾼다.
   // 엔진이 동적으로 만드는 상점·결과·사망·도감·장비 설명까지 MutationObserver 로 빠짐없이 따라간다.
+  function liteNeedsLocalize(s) {
+    return !!s && (s.indexOf('호드') >= 0 || s.indexOf('MP') >= 0 || s.indexOf('상점에서 골드로 구매') >= 0 || s.indexOf('모험 상점·보스 보상') >= 0);
+  }
   function liteLocalizeText(s) {
-    if (!s || s.indexOf('호드') < 0) return s;
-    return s.replace(/호드\s*모드/g, '서바이벌').replace(/호드/g, '서바이벌');
+    if (!liteNeedsLocalize(s)) return s;
+    var out = s;
+    if (out.indexOf('호드') >= 0) out = out.replace(/호드\s*모드/g, '서바이벌').replace(/호드/g, '서바이벌');
+    // BUILD 20261224.5 : Lite 에는 MP(마나)·MP 포션이 없다 — 결과·정비·상점 문구에서 남은 MP 포션 표기를 HP 포션만으로 정리
+    if (out.indexOf('MP') >= 0) {
+      out = out
+        .replace(/HP\s*\/\s*MP\s*포션\s*2종/g, 'HP 포션')
+        .replace(/HP\s*[·\/]\s*MP\s*포션/g, 'HP 포션')
+        .replace(/HP\s+(\d+)\s*\/\s*MP\s+\d+/g, 'HP $1');
+    }
+    // BUILD 20261224.5 : Lite 로비에는 상점이 없다 — 장비 도감 안내를 보스 해금 기준으로
+    if (out.indexOf('상점') >= 0) {
+      out = out
+        .replace(/ · 상점에서 골드로 구매/g, '')
+        .replace(/모험 상점·보스 보상/g, '보스 처치 보상');
+    }
+    return out;
   }
   function liteLocalizeNode(root) {
     try {
@@ -77114,7 +77519,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
       if (root.nodeType === 3) {
         var pn = root.parentNode;
         if (pn && (pn.tagName === 'SCRIPT' || pn.tagName === 'STYLE')) return;
-        if (root.nodeValue && root.nodeValue.indexOf('호드') >= 0) root.nodeValue = liteLocalizeText(root.nodeValue);
+        if (root.nodeValue && liteNeedsLocalize(root.nodeValue)) { var nv1 = liteLocalizeText(root.nodeValue); if (nv1 !== root.nodeValue) root.nodeValue = nv1; }
         return;
       }
       if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
@@ -77124,7 +77529,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
       while ((n = walker.nextNode())) {
         var p = n.parentNode;
         if (p && (p.tagName === 'SCRIPT' || p.tagName === 'STYLE')) continue;
-        if (n.nodeValue && n.nodeValue.indexOf('호드') >= 0) n.nodeValue = liteLocalizeText(n.nodeValue);
+        if (n.nodeValue && liteNeedsLocalize(n.nodeValue)) { var nv2 = liteLocalizeText(n.nodeValue); if (nv2 !== n.nodeValue) n.nodeValue = nv2; }
       }
       var els = root.querySelectorAll ? root.querySelectorAll('[aria-label],[title],[placeholder]') : [];
       for (var i = 0; i < els.length; i++) {
@@ -77132,7 +77537,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
         for (var a = 0; a < 3; a++) {
           var attr = ['aria-label', 'title', 'placeholder'][a];
           var val = el.getAttribute(attr);
-          if (val && val.indexOf('호드') >= 0) el.setAttribute(attr, liteLocalizeText(val));
+          if (val && liteNeedsLocalize(val)) { var nv3 = liteLocalizeText(val); if (nv3 !== val) el.setAttribute(attr, nv3); }
         }
       }
     } catch (e) {}
@@ -77149,7 +77554,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
           } else if (m.type === 'attributes') {
             var el = m.target;
             var val = el && el.getAttribute ? el.getAttribute(m.attributeName) : null;
-            if (val && val.indexOf('호드') >= 0) el.setAttribute(m.attributeName, liteLocalizeText(val));
+            if (val && liteNeedsLocalize(val)) { var nv4 = liteLocalizeText(val); if (nv4 !== val) el.setAttribute(m.attributeName, nv4); }
           }
         }
       });
@@ -77166,6 +77571,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     try { bindInput(); } catch (e) { console.warn('[lite] input', e); }
     try { var j0 = $('lite-joy'); if (j0) j0.classList.add('resting'); } catch (e) {}
     try { liteInstallSurvivalRename(); } catch (e) {}
+    try { if (typeof applyBossLoadoutToRun === 'function') applyBossLoadoutToRun(); } catch (e) {}   // 저장된 장비 세팅(무기·방어구·장신구)을 equipped 에 반영
     try { liteHideEngineChrome(); } catch (e) {}
     document.addEventListener('touchstart', function () { setTimeout(liteHideEngineChrome, 0); }, { passive: true, capture: true });
     LT.bootDone = true;
