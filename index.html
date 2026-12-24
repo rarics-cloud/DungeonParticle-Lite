@@ -75721,12 +75721,23 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   background: rgba(6, 8, 14, 0.78); backdrop-filter: blur(2px); padding: 12px;
 }
 
+/* ---- fallback when the Tailwind CDN is slow/blocked: keep real modals above the Lite touch layer ---- */
+#inventory-modal, #menu-modal, #horde-shop-modal, #adv-shop-modal, #equip-chest-modal, #boss-unlock-modal,
+#monster-modal, #stat-modal, #horde-shop-confirm-modal, #reset-confirm-modal, #skill-tree-modal,
+#boss-loadout-modal, #skill-loadout-modal, #ready-prompt-overlay, #boss-warning {
+  z-index: 10080 !important;
+}
+#inventory-modal { background: rgba(6, 8, 14, 0.94); }
+#menu-modal { background: rgba(2, 6, 23, 0.88); }
+#inventory-modal, #menu-modal, #adv-shop-modal, #horde-shop-modal { align-items: center; justify-content: center; display: flex; }
+#inventory-modal.hidden, #menu-modal.hidden, #adv-shop-modal.hidden, #horde-shop-modal.hidden { display: none !important; }
+
 </style>
 <!-- ============================================================================
      DUNGEON PARTICLE LITE v0.2.0 — portrait one-hand layer markup (overlay on the real v3.8.0 engine)
      ============================================================================ -->
 <div id="lite-hud" style="display:none" aria-hidden="true">
-  <div id="lite-touchzone"></div>
+  <div id="lite-touchzone" role="application" aria-label="이동 드래그 · 휙 회피"></div>
   <div id="lite-joy"><div id="lite-joy-knob"></div></div>
   <div id="lite-topbar">
     <button type="button" id="lite-menu-btn" class="lite-hbtn" aria-label="일시정지 메뉴" onclick="liteOpenPause()"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-gear"/></svg></button>
