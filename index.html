@@ -76762,6 +76762,31 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     requestAnimationFrame(liteTick);
   }
 
+  /* ---------------------------------------------------------------- diagnostic hook (read + same native Lite triggers; no gameplay logic) */
+  window.__lite = {
+    down: function () { liteSkillDown(); },
+    up: function () { liteSkillUp(); },
+    dash: function (dx, dy) { liteFlickDash(typeof dx === 'number' ? dx : 0, typeof dy === 'number' ? dy : -1); },
+    state: function () {
+      return {
+        type: LT.type, stage: LT.stage,
+        windowLeft: Math.max(0, Math.round(LT.windowEnd - nowMs())),
+        cdLeft: Math.max(0, Math.round(LT.cdEnd - nowMs())), cdTotal: LT.cdTotal,
+        zLink: +((player.zLinkTimer || 0).toFixed(2)), zLinkTree: player.zLinkTree,
+        cdZ: +(player.cdZ || 0).toFixed(2), cdX: +(player.cdX || 0).toFixed(2),
+        comboBuff: +((player.comboBuffTimer || 0).toFixed(2)),
+        spin: !!player.spinChannel, spinT: player.spinChannel ? +player.spinChannel.t.toFixed(2) : 0,
+        holdZ: player.holdZ ? player.holdZ.tree : null, chargeX: !!player.chargeX, baldoX: !!player.baldoX,
+        proj: projectiles.length, sw: shockwaves.length, pend: pendingPowerZWaves.length,
+        arcaneE: arcaneEruptions.length, arcaneS: arcaneSwords.length,
+        baldoSlash: baldoSlashes.length, baldoEvent: baldoEvents.length, baldoPing: baldoPings.length,
+        skillLv: SKILL_UPGRADES[LT.type].map(function (n) { return n.lv; }), sp: player.sp, lv: player.lv,
+        hp: Math.round(player.hp), maxHp: player.maxHp, mp: Math.round(player.mp), stam: Math.round(player.stamina),
+        stun: !!player.staggerTimer, text: document.getElementById('lite-skill-label') ? document.getElementById('lite-skill-label').textContent : ''
+      };
+    }
+  };
+
   if (document.readyState === 'complete') boot();
   else window.addEventListener('load', boot);
 })();
