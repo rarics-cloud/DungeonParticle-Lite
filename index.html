@@ -75794,7 +75794,8 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
    - No combat/dodge/hitbox logic is re-implemented here: every action calls the engine's own native functions
      (performBasicAttack / performDash / skillZPress / skillZRelease / skillXPress / startSpinChannel / endSpinChannel ...).
    - The Lite layer only supplies: portrait frame + camera zoom, one-hand drag/flick input, a single skill button
-     with a 3.0s combo window ring, auto-attack / auto-aim, MP bypass, auto level-up, feet bars and a trimmed menu.
+     with a 2.0s combo window ring (blinking gold window), auto-attack / auto-aim, MP bypass, auto level-up, feet bars and a trimmed menu.
+     Input is 100% dynamic Survivor.io-style: touch anywhere to spawn the translucent joystick ring at the touch point, release to hide.
    ============================================================================ */
 (function () {
   'use strict';
@@ -76419,7 +76420,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     try { performBasicAttack(); } catch (e) {}
   }
 
-  /* ---------------------------------------------------------------- Lite skill button: 1타 → (3.0s ring) → 2타 */
+  /* ---------------------------------------------------------------- Lite skill button: 1타 → (2.0s ring, blinking gold) → 2타 */
   function liteClearZLink() {
     try { player.zLinkTimer = 0; player.zLinkTree = null; } catch (e) {}
   }
@@ -76476,7 +76477,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
       return;
     }
     // 파괴형(직선 파동) / 마검형(맞은 적 발밑 검기 폭발) / 발도형(최대치 일섬)
-    // → native X press: Z→X link fires instantly while the 3.0s window is live; otherwise the native charge is fired at max
+    // → native X press: Z→X link fires instantly while the 2.0s window is live; otherwise the native charge is fired at max
     try { skillXPress(); } catch (e) {}
     if (player.chargeX) {
       try {
@@ -76763,7 +76764,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
       else {
         var remain = LT.windowEnd - now;
         if (remain <= 0) {
-          // 3.0s window expired without 2타 → short cooldown
+          // 2.0s window expired without 2타 → short cooldown
           LT.stage = 'cd'; LT.cdTotal = CD_SHORT_MS; LT.cdEnd = now + CD_SHORT_MS;
         } else if (!isPaused) {
           try {
