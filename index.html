@@ -75691,6 +75691,32 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   color: var(--skhi); text-shadow: 1px 1px 0 #000, 0 0 8px rgba(0, 0, 0, 0.8); line-height: 1.1;
 }
 #lite-skillbtn.is-window #lite-skill-label { color: #fde047; text-shadow: 1px 1px 0 #713f12, 0 0 10px rgba(250, 204, 21, 0.7); }
+/* BUILD 20261224.2: 2.0s combo window → the skill button blinks/pulses gold so the player feels the timing */
+#lite-skillbtn.is-window {
+  animation: liteComboPulse 0.36s ease-in-out infinite;
+}
+@keyframes liteComboPulse {
+  0%, 100% {
+    transform: scale(1);
+    background: rgba(8, 12, 20, 0.3);
+    box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.35), 0 0 8px 1px rgba(250, 204, 21, 0.35);
+  }
+  50% {
+    transform: scale(1.07);
+    background: rgba(120, 53, 15, 0.62);
+    box-shadow: 0 0 0 4px rgba(253, 224, 71, 0.98), 0 0 28px 10px rgba(250, 204, 21, 0.9), inset 0 0 18px rgba(253, 224, 71, 0.65);
+  }
+}
+#lite-skillbtn.is-window svg.lite-ring { animation: liteRingFlash 0.36s ease-in-out infinite; }
+@keyframes liteRingFlash {
+  0%, 100% { filter: drop-shadow(0 0 2px rgba(250, 204, 21, 0.4)); }
+  50% { filter: drop-shadow(0 0 10px rgba(253, 224, 71, 1)); }
+}
+#lite-skillbtn.is-window #lite-skill-label { animation: liteComboBlink 0.36s steps(1, end) infinite; }
+@keyframes liteComboBlink {
+  0%, 100% { color: #fde047; }
+  50% { color: #ffffff; text-shadow: 1px 1px 0 #92400e, 0 0 14px rgba(253, 224, 71, 1); }
+}
 #lite-skillbtn.is-spin #lite-skill-label { color: #7dd3fc; }
 #lite-skillbtn.is-cd { }
 #lite-skillbtn.is-cd #lite-skill-ico { opacity: 0.35; filter: grayscale(0.7); }
@@ -75774,11 +75800,12 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   'use strict';
 
   var LITE_VERSION = 'v0.2.0';
-  var LITE_BUILD = '20261224.1';
+  var LITE_BUILD = '20261224.2';
+  var COMBO_WINDOW_MS_CFG = 2000; // BUILD 20261224.2: 3.0s → 2.0s combo window
   var LITE_BADGE = 'LITE ' + LITE_VERSION + ' · BUILD ' + LITE_BUILD;
   var FULL_GAME_URL = 'https://rarics-cloud.github.io/DungeonParticle/';
 
-  var COMBO_WINDOW_MS = 3000;
+  var COMBO_WINDOW_MS = COMBO_WINDOW_MS_CFG;
   var CD_SHORT_MS = 2900;
   var CD_LONG_MS = 6000;
   var SPIN_MAX_MS = 2800;
@@ -75873,6 +75900,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     restartHordeGame: window.restartHordeGame,
     bossRushRetryFromResult: window.bossRushRetryFromResult,
     dpOpenBossRushPrep: window.dpOpenBossRushPrep,
+    setInputMode: window.setInputMode,
     dpBossRushRecordSplit: window.dpBossRushRecordSplit,
     openAdventureShop: window.openAdventureShop,
     closeAdventureShop: window.closeAdventureShop,
@@ -75899,6 +75927,19 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   window.anyBlockingUiOpen = function () {
     if (LT.paused) return true;
     return orig.anyBlockingUiOpen ? orig.anyBlockingUiOpen() : false;
+  };
+  // BUILD 20261224.2: the engine's own touch UI (#touch-controls: 공격/회피/Z/X/스킬전환 + 조이스틱) was re-shown with
+  // inline `display:flex !important` whenever setInputMode('touch') ran on a real phone. Keep that chrome permanently hidden
+  // so Lite shows ONLY: drag-to-move, auto attack/aim, flick dodge, 1 스킬키, potion slot, pause/bag.
+  function liteHideEngineChrome() {
+    ['touch-controls', 'pc-skill-bar', 'dynamic-joystick-layer'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.style.setProperty('display', 'none', 'important');
+    });
+  }
+  window.setInputMode = function (mode) {
+    try { if (orig.setInputMode) orig.setInputMode(mode); } catch (e) {}
+    liteHideEngineChrome();
   };
   window.tryEnterMobileFullscreen = function () { /* Lite is portrait — never force landscape fullscreen */ };
   window.tryLockLandscape = function () {};
@@ -76688,8 +76729,10 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   }
 
   /* ---------------------------------------------------------------- main Lite tick */
+  var liteChromeGuardAt = 0;
   function liteFrame() {
     if (!LT.bootDone) return;
+    if (nowMs() - liteChromeGuardAt > 400) { liteChromeGuardAt = nowMs(); liteHideEngineChrome(); }
     if (width !== LT.w || height !== LT.h || canvas.width !== LT.w || canvas.height !== LT.h) applyFrameSize();
     var now = nowMs();
     var inRun = liteInRunSafe();
@@ -76769,6 +76812,8 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     window.addEventListener('orientationchange', function () { setTimeout(applyFrameSize, 80); });
     try { liteDecorateTitle(); syncTitleBuildBadge(); } catch (e) {}
     try { bindInput(); } catch (e) { console.warn('[lite] input', e); }
+    try { liteHideEngineChrome(); } catch (e) {}
+    document.addEventListener('touchstart', function () { setTimeout(liteHideEngineChrome, 0); }, { passive: true, capture: true });
     LT.bootDone = true;
     requestAnimationFrame(liteTick);
   }
