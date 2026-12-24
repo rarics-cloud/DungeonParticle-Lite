@@ -11843,6 +11843,135 @@
             }
         }
 
+
+        // BUILD 20261224.19 : Lite 장비 모달 주인공 미리보기 복원 — 대규모 제거 때 인벤토리 모달과 함께
+        //   drawInventoryCharacter 정의까지 지워져 Lite 장비 화면 왼쪽 칸이 비어 있었다 (호출은 try/catch 라 조용히 실패).
+        function withAlpha(hex, a) {
+            const raw = (hex || '#888888').replace('#', '');
+            const full = raw.length === 3 ? raw.split('').map(x => x + x).join('') : raw;
+            const n = parseInt(full, 16) || 0;
+            return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+        }
+        function equippedAccessoryFxColor() {
+            const map = {
+                ember_ring: '#fb923c', crystal_shard: '#a5f3fc', frost_core: '#7dd3fc', vamp_fang: '#f87171', magnet_charm: '#facc15',
+                feather: '#a7f3d0', bracelet: '#fda4af', confuse_mask: '#c084fc', fear_skull: '#a855f7',
+                taunt_banner: '#38bdf8', convert_core: '#67e8f9', chain_seal: '#60a5fa', clown_horn: '#facc15'
+            };
+            return map[eqKey('accessory')] || '#64748b';
+        }
+        function drawInventoryCharacter(now) {
+            const canvas = document.getElementById('inventory-character');
+            if (!canvas || typeof MERC_SPRITES === 'undefined') return;
+            const c = canvas.getContext('2d');
+            const W = canvas.width, H = canvas.height;
+            c.clearRect(0, 0, W, H);
+            const t = (typeof now === 'number' ? now : performance.now()) / 1000;
+            const fx = weaponFx();
+            const acc = equippedAccessoryFxColor();
+            const cx = Math.floor(W / 2), floorY = H - 20;
+
+            // 스테이지 바닥
+            const floorGrad = c.createLinearGradient(0, floorY - 8, 0, H);
+            floorGrad.addColorStop(0, 'rgba(64,88,120,0.45)');
+            floorGrad.addColorStop(1, 'rgba(8,13,22,0)');
+            c.fillStyle = floorGrad; c.fillRect(0, floorY - 8, W, H - floorY + 8);
+            c.fillStyle = 'rgba(148,180,214,0.28)'; c.fillRect(9, floorY, W - 18, 1);
+
+            // 무기 오라
+            const auraY = floorY - 32;
+            const auraR = 50 + Math.sin(t * 2.2) * 5;
+            const aura = c.createRadialGradient(cx, auraY, 2, cx, auraY, auraR);
+            aura.addColorStop(0, withAlpha(fx.color, 0.30));
+            aura.addColorStop(0.55, withAlpha(fx.color, 0.10));
+            aura.addColorStop(1, withAlpha(fx.color, 0));
+            c.fillStyle = aura; c.beginPath(); c.arc(cx, auraY, auraR, 0, Math.PI * 2); c.fill();
+
+            // 떠오르는 픽셀 파티클 (무기색 + 장신구색)
+            for (let i = 0; i < 12; i++) {
+                const ph = (t * 0.34 + i * 0.317) % 1;
+                const px = cx + Math.sin(i * 2.1 + t * 1.25) * 37;
+                const py = floorY - 8 - ph * 72;
+                c.globalAlpha = (1 - ph) * 0.8;
+                c.fillStyle = i % 3 === 0 ? acc : (i % 3 === 1 ? fx.color : fx.glow);
+                c.fillRect(Math.round(px), Math.round(py), i % 2 ? 2 : 3, i % 2 ? 2 : 3);
+            }
+            c.globalAlpha = 1;
+
+            // 장신구 발치 링
+            c.strokeStyle = withAlpha(acc, 0.42 + 0.22 * Math.sin(t * 3.1));
+            c.lineWidth = 1;
+            c.beginPath(); c.ellipse(cx, floorY + 1, 22, 6, 0, 0, Math.PI * 2); c.stroke();
+
+            const sprite = player.dir === 'up' ? MERC_SPRITES.up : player.dir === 'down' ? MERC_SPRITES.down : (player.dir === 'left' || player.dir === 'right') ? MERC_SPRITES.right : MERC_SPRITES.idle;
+            const flip = player.dir === 'left';
+            const scale = 6;
+            const ox = cx - Math.floor(sprite[0].length * scale / 2);
+            const oy = floorY - sprite.length * scale + 2;
+
+            // 그림자
+            c.fillStyle = 'rgba(0,0,0,0.45)';
+            c.beginPath(); c.ellipse(cx, floorY + 1, 20, 6, 0, 0, Math.PI * 2); c.fill();
+
+            // 장착 무기 실루엣 (손 위치에 무기 종류별 형태)
+            const wk = equipWeaponKey();
+            const handX = cx + (flip ? -21 : 21), handY = oy + 44;
+            c.save();
+            if (wk === 'greatsword') {
+                c.strokeStyle = fx.color; c.lineWidth = 5; c.lineCap = 'butt';
+                c.beginPath(); c.moveTo(handX, handY + 8); c.lineTo(handX + (flip ? -16 : 16), handY - 16); c.stroke();
+                c.strokeStyle = fx.glow; c.lineWidth = 1.5;
+                c.beginPath(); c.moveTo(handX, handY + 6); c.lineTo(handX + (flip ? -14 : 14), handY - 14); c.stroke();
+            } else if (wk === 'war_hammer') {
+                // v3.3.9 : 전투 해머 실루엣 — 긴 자루 끝의 묵직한 사각 쇠망치 헤드
+                c.save();
+                c.translate(handX, handY);
+                c.rotate(flip ? 0.95 : -0.95);
+                c.fillStyle = '#7c4a22'; c.fillRect(-2, -2, 18, 4);
+                c.fillStyle = '#94a3b8'; c.fillRect(14, -9, 10, 18);
+                c.fillStyle = '#cbd5e1'; c.fillRect(14, -9, 10, 3);
+                c.fillStyle = '#64748b'; c.fillRect(22, -9, 2, 18);
+                c.fillStyle = '#38bdf8'; c.fillRect(16, -2, 5, 2);
+                c.restore();
+            } else if (wk === 'rapier') {
+                c.strokeStyle = fx.glow; c.lineWidth = 2;
+                c.beginPath(); c.moveTo(handX, handY + 5); c.lineTo(handX + (flip ? -21 : 21), handY - 19); c.stroke();
+                c.fillStyle = fx.color; c.fillRect(handX + (flip ? -23 : 21), handY - 21, 2, 2);
+            } else {
+                c.strokeStyle = fx.color; c.lineWidth = 3;
+                c.beginPath(); c.moveTo(handX, handY + 4); c.lineTo(handX + (flip ? -14 : 14), handY - 13); c.stroke();
+                c.strokeStyle = fx.glow; c.lineWidth = 1;
+                c.beginPath(); c.moveTo(handX + (flip ? -3 : 3), handY + 1); c.lineTo(handX + (flip ? -13 : 13), handY - 11); c.stroke();
+            }
+            c.restore();
+
+            // 캐릭터 픽셀
+            for (let y = 0; y < sprite.length; y++) {
+                for (let x = 0; x < sprite[y].length; x++) {
+                    const ch = sprite[y][flip ? sprite[y].length - 1 - x : x];
+                    const color = MERC_PALETTE[ch];
+                    if (color) { c.fillStyle = color; c.fillRect(ox + x * scale, oy + y * scale, scale, scale); }
+                }
+            }
+
+            // 주기적인 검기 아크 (무기색)
+            const cyc = (t % 1.8) / 1.8;
+            if (cyc < 0.3) {
+                const k = cyc / 0.3;
+                c.save();
+                c.translate(cx, oy + 44);
+                c.rotate(-1.15 + k * 2.5);
+                c.globalAlpha = (1 - k) * 0.85;
+                c.strokeStyle = fx.color; c.lineWidth = 4; c.lineCap = 'round';
+                c.beginPath(); c.arc(0, 0, 29, -0.55, 0.55); c.stroke();
+                c.globalAlpha = (1 - k) * 0.95;
+                c.strokeStyle = fx.glow; c.lineWidth = 1.5;
+                c.beginPath(); c.arc(0, 0, 24, -0.55, 0.55); c.stroke();
+                c.restore();
+                c.globalAlpha = 1;
+            }
+        }
+
         function updateLobbySelection() {
             const cards = document.querySelectorAll('#lobby-menu .lobby-btn');
             cards.forEach((c, idx) => c.classList.toggle('selected', idx === lobbyIndex));
@@ -47767,7 +47896,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   'use strict';
 
   var LITE_VERSION = 'v0.2.0';
-  var LITE_BUILD = '20261224.18';
+  var LITE_BUILD = '20261224.19';
   var COMBO_WINDOW_MS_CFG = 2000; // BUILD 20261224.2: 3.0s → 2.0s combo window
   var LITE_BADGE = 'LITE ' + LITE_VERSION + ' · BUILD ' + LITE_BUILD;
   var FULL_GAME_URL = 'https://rarics-cloud.github.io/DungeonParticle/';
