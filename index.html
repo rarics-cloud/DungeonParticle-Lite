@@ -75655,9 +75655,10 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
 #lite-hud.br #lite-xpbar { display: none; }
 #lite-hud.br #lite-topinfo { visibility: hidden; }
 
+/* BUILD 20261224.3: potion button moved directly ABOVE the skill button (vertical column, 14px gap) */
 #lite-actions {
   position: absolute; right: 14px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 30;
-  display: flex; align-items: flex-end; gap: 14px; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 14px; pointer-events: none;
 }
 #lite-potbtn {
   pointer-events: auto; position: relative; width: 58px; height: 58px; border-radius: 50%;
@@ -75801,7 +75802,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   'use strict';
 
   var LITE_VERSION = 'v0.2.0';
-  var LITE_BUILD = '20261224.2';
+  var LITE_BUILD = '20261224.3';
   var COMBO_WINDOW_MS_CFG = 2000; // BUILD 20261224.2: 3.0s → 2.0s combo window
   var LITE_BADGE = 'LITE ' + LITE_VERSION + ' · BUILD ' + LITE_BUILD;
   var FULL_GAME_URL = 'https://rarics-cloud.github.io/DungeonParticle/';
@@ -75908,6 +75909,27 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     buyAdvShopEquip: window.buyAdvShopEquip,
     buyAdvShopConsumable: window.buyAdvShopConsumable
   };
+
+  /* ---------------------------------------------------------------- BUILD 20261224.3 : keep 100% move speed during basic auto-attacks */
+  // Engine root cause: performBasicAttack() sets player.attackLockTimer (0.10~0.18s) and the engine movement guard
+  // ("player.attackLockTimer > 0") stops the player entirely while it counts down. Lite auto-attacks every cooldown,
+  // so the hero froze on every swing. We wrap the native basic attack and clear ONLY the lock that this basic attack
+  // just set — dash/dodge, hitstop, stun/freeze, snare and skill locks never go through performBasicAttack, so they
+  // keep their normal behavior. Attack cadence is unchanged (still gated by player.attackCooldown).
+  function liteInstallMoveWhileAttack() {
+    try {
+      var nativeBasicAttack = window.performBasicAttack;
+      if (typeof nativeBasicAttack !== 'function' || nativeBasicAttack.__liteMoveAtk) return;
+      var wrapped = function () {
+        var r = nativeBasicAttack.apply(this, arguments);
+        try { if ((player.attackLockTimer || 0) > 0) player.attackLockTimer = 0; } catch (e) {}
+        return r;
+      };
+      wrapped.__liteMoveAtk = true;
+      window.performBasicAttack = wrapped;
+    } catch (e) {}
+  }
+  liteInstallMoveWhileAttack();
 
   /* ---------------------------------------------------------------- engine hooks */
   window.getCameraZoom = function () {
