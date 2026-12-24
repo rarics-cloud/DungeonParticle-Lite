@@ -75924,8 +75924,21 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   };
 
   /* ---------------------------------------------------------------- lobby / mode select (trimmed to Lite) */
+  var origLobbyExitToTitle = window.lobbyExitToTitle;
+  window.lobbyExitToTitle = function () {
+    try {
+      var sm = document.getElementById('adv-shop-modal');
+      if (sm && !sm.classList.contains('hidden')) closeAdventureShop();
+    } catch (e) {}
+    origLobbyExitToTitle();
+  };
+
   window.openLobby = function () {
     try { liteBankRunGold(); } catch (e) {}
+    try {
+      var sm0 = document.getElementById('adv-shop-modal');
+      if (sm0 && !sm0.classList.contains('hidden')) closeAdventureShop();
+    } catch (e) {}
     orig.openLobby();
     try { liteRenderLobby(); } catch (e) {}
     try { drawLobbyHeroIcon(); } catch (e) {}
@@ -76155,6 +76168,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   /* ---------------------------------------------------------------- skill tree modal → auto level-up */
   window.openSkillTreeModal = function () {
     // Lite never shows the skill tree modal: spend SP on the active type automatically and continue the flow
+    try { if (currentTree !== LT.type) selectSkillTree(LT.type, true); } catch (e) {}
     try { liteAutoSpendSP(); } catch (e) {}
     if (levelUpSequenceActive) {
       levelUpSequenceActive = false;
