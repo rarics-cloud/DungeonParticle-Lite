@@ -3193,8 +3193,11 @@
             if (view >= world) return (world - view) / 2;
             return Math.max(-os, Math.min(world - view + os, target));
         }
-        // 상하 카메라는 기존처럼 50% 중심 유지 — camUp 은 마왕 3페이즈 전용 편향
-        //   오버스캔 150/110 은 '화면 픽셀' 기준 — 조이스틱(128px)·버튼 크기와 맞춘 값이라 카메라 좌표(월드)로는 줌으로 나눠 환산한다
+        // Lite 세로 화면: 주인공을 세로 42% 지점에 둬 하단 가상 조이스틱에 가려지지 않게 한다.
+        //   camUp 은 기존 편향 그대로 유지한다. 맵 하단·작은 보스 아레나에서는 42% 앵커만큼
+        //   카메라를 더 내릴 수 있게 허용해, 끝까지 내려가도 캐릭터가 조이스틱 위로 올라온다.
+        //   오버스캔 150/110 은 '화면 픽셀' 기준이라 카메라 좌표(월드)로는 줌으로 나눠 환산한다.
+        const LITE_CAMERA_ANCHOR_Y = 0.42;
         function updateCameraFollow(viewW, viewH, camUp, focusX, focusY, focusK) {
             const os = cameraOverscan();
             const z = (viewW > 0 && width > 0) ? (width / viewW) : 1;
@@ -3203,7 +3206,10 @@
             const cx = player.x + ((focusX != null ? focusX : player.x) - player.x) * k;
             const cy = (player.y - (camUp || 0) * (1 - k)) + ((focusY != null ? focusY : player.y) - player.y) * k;
             camera.x = clampCameraAxis(cx - viewW / 2, viewW, WORLD_WIDTH, osX);
-            camera.y = clampCameraAxis(cy - viewH / 2, viewH, WORLD_HEIGHT, osY);
+            const anchorShift = viewH * (0.5 - LITE_CAMERA_ANCHOR_Y);
+            const minCamY = viewH >= WORLD_HEIGHT ? (WORLD_HEIGHT - viewH) : -osY;
+            const maxCamY = viewH >= WORLD_HEIGHT ? 0 : (WORLD_HEIGHT - viewH + osY + anchorShift);
+            camera.y = Math.max(minCamY, Math.min(maxCamY, cy - viewH * LITE_CAMERA_ANCHOR_Y));
             return camera;
         }
 
@@ -10567,7 +10573,7 @@
         const player = {
             x: WORLD_WIDTH / 2,
             y: WORLD_HEIGHT / 2,
-            speed: 220,
+            speed: 246.4, /* Lite 이동속도 +12% (220 → 246.4px/s) */
             hp: BASE_MAX_HP,
             maxHp: BASE_MAX_HP,
             uncappedMaxHp: BASE_MAX_HP,   // v1.9 : 장비 상한 계산용 (장비 없는 원래 최대 HP)
@@ -12663,7 +12669,7 @@
             if (keyIs(keyBinds.inventoryWindow)) {
                 e.preventDefault();
                 const inv = document.getElementById('inventory-modal');
-                if (inv.classList.contains('hidden')) openInventory(); else closeInventory();
+                if (inv && inv.classList.contains('hidden')) openInventory(); else if (inv) closeInventory();
                 return;
             }
 
@@ -13809,7 +13815,7 @@
         // 모드가 바뀔 때마다 스텟/스킬/레벨/장비를 전부 초기화 (튜토리얼과 호드는 진행도를 공유하지 않는다)
         function resetPlayerProgress() {
             Object.assign(player, {
-                speed: 220, hp: BASE_MAX_HP, maxHp: BASE_MAX_HP, uncappedMaxHp: BASE_MAX_HP,                 stamina: BASE_STAMINA, maxStamina: BASE_STAMINA, staminaRegen: BASE_STAMINA_REGEN,
+                speed: 246.4, /* Lite 이동속도 +12% (220 → 246.4px/s) */ hp: BASE_MAX_HP, maxHp: BASE_MAX_HP, uncappedMaxHp: BASE_MAX_HP,                 stamina: BASE_STAMINA, maxStamina: BASE_STAMINA, staminaRegen: BASE_STAMINA_REGEN,
                 lv: 1, exp: 0, nextExp: 100, sp: 1, statPoints: 0,
                 stats: { str: 0, vit: 0, int: 0, luk: 0 },
                 attackTimer: 0, attackCooldown: 0, invuln: 0,
@@ -28682,7 +28688,7 @@
                     gold += gain;
                     addFloatingText(player.x, player.y - 32, `+${gain} GOLD`, '#7dd3fc');
                     goldDrops.splice(gi, 1);
-                    if (!document.getElementById('inventory-modal').classList.contains('hidden')) renderInventory();
+                    /* Lite: inventory-modal removed - dead inventory refresh on gold pickup deleted (null classList fix) */
                 } else if (drop.life <= 0) goldDrops.splice(gi, 1);
             }
             for (let fi = foodDrops.length - 1; fi >= 0; fi--) {
@@ -48589,9 +48595,9 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
 .lite-skillbtn.is-spin .lite-skill-label { color: #7dd3fc; }
 .lite-skillbtn.is-cd .lite-skill-ico { opacity: 0.35; filter: grayscale(0.7); }
 .lite-skillbtn.is-cd .lite-skill-label { color: #cbd5e1; }
-/* Z 왼쪽 · X 오른쪽: 중심 ±128px, 중심 바닥 148px (390px 폭 기준 Z 35~99px · X 291~355px) */
-#lite-zbtn { left: calc(50% - 160px); bottom: calc(116px + env(safe-area-inset-bottom, 0px)); top: auto; }
-#lite-xbtn { left: calc(50% + 96px); bottom: calc(116px + env(safe-area-inset-bottom, 0px)); top: auto; }
+/* Z 왼쪽 · X 오른쪽: 중심 ±128px, 중심 바닥 148px (390px 폭 기준 Z 55~119px, X 271~335px, centers +-108px */
+#lite-zbtn { left: calc(50% - 140px); bottom: calc(116px + env(safe-area-inset-bottom, 0px)); top: auto; }
+#lite-xbtn { left: calc(50% + 76px); bottom: calc(116px + env(safe-area-inset-bottom, 0px)); top: auto; }
 /* 물약: 기존 위치 유지(중심 -68px · 바닥 226px), 48px. 0개면 반투명, 있으면 또렷하게 */
 #lite-potbtn {
   position: absolute; width: 48px; height: 48px;
@@ -48612,6 +48618,10 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
 #boss-warning .bw-name { font-size: clamp(24px, 7vw, 34px); }
 #boss-warning .bw-quote { font-size: clamp(13px, 3.6vw, 16px); }
 #boss-warning .bw-bar { margin-top: 22px; }
+/* BUILD 20261224.10 — 조이스틱 투명도: 기본 0.45 · 휴식 0.32 · 주인공과 겹치면 0.18 */
+#lite-joy { opacity: 0.45; transition: opacity 0.16s ease; }
+#lite-joy.resting { opacity: 0.32; }
+#lite-joy.lite-joy-overlap { opacity: 0.18 !important; }
 /* BUILD 20261224.9 — Z/X 글자 대신 유형별 픽셀 아이콘, 연계 창은 X 버튼 노란 타이머 링 */
 .lite-skillbtn .lite-skill-ico canvas { width: 36px; height: 36px; image-rendering: pixelated; }
 .lite-skillbtn .lite-skill-label:empty { display: none; }
@@ -48691,7 +48701,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   'use strict';
 
   var LITE_VERSION = 'v0.2.0';
-  var LITE_BUILD = '20261224.9';
+  var LITE_BUILD = '20261224.11';
   var COMBO_WINDOW_MS_CFG = 2000; // BUILD 20261224.2: 3.0s → 2.0s combo window
   var LITE_BADGE = 'LITE ' + LITE_VERSION + ' · BUILD ' + LITE_BUILD;
   var FULL_GAME_URL = 'https://rarics-cloud.github.io/DungeonParticle/';
@@ -48717,7 +48727,12 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   var JOY_CURVE = 1.35;                    // 비선형 반응 곡선 (r^1.35: 가까이선 완만, 끝까지 밀면 즉각)
   var JOY_EASE_TAU = 0.045;                // 입력 벡터 보간 시간상수(초)
   var LITE_FROST_BREATHER_SEC = 4.0;       // #32943/#32946: 2연속 시전 뒤 쉬는 보너스 쿨다운 2.0 → 4.0 (게임 시간 · 본편 FROST_CD 값은 그대로)
-  var LITE_FROST_BREATHER_SPEED = 0.55;    // #32954/#32961: 브리더 4초 동안 정지하지 않고 0.55배속으로 천천히 플레이어 쪽으로
+  var LITE_FROST_BREATHER_SPEED = 0.55;    // 브리더 4초 동안 정지하지 않고 0.55배속으로 천천히 플레이어 쪽으로
+  var LITE_CAMERA_ANCHOR_Y = 0.42;        // 주인공 화면 세로 위치 42% (하단 조이스틱 가림 방지)
+  var LITE_JOY_OPACITY = 0.45;            // 조이스틱 기본 투명도
+  var LITE_JOY_RESTING_OPACITY = 0.32;    // 조이스틱 휴식 투명도
+  var LITE_JOY_OVERLAP_OPACITY = 0.18;    // 주인공과 겹칠 때 투명도
+  var LITE_MOVE_SPEED = 246.4;            // 이동속도 +12% (220 → 246.4px/s)
 
   var LS_TYPE = 'dp_lite_type_v02';
   var LS_WALLET = 'dp_lite_gold_v02';
@@ -50080,6 +50095,28 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   }
 
   /* ---------------------------------------------------------------- HUD / skill button visuals */
+  function liteUpdateJoyOverlap(inRun) {
+    var joy = $('lite-joy');
+    if (!joy) return;
+    var overlap = false;
+    try {
+      if (inRun && player && typeof camera !== 'undefined') {
+        var zoom = getCameraZoom();
+        var cr = canvas.getBoundingClientRect();
+        var jr = joy.getBoundingClientRect();
+        var px = cr.left + (player.x - camera.x) * zoom;
+        var py = cr.top + (player.y - camera.y) * zoom;
+        var jx = jr.left + jr.width / 2;
+        var jy = jr.top + jr.height / 2;
+        // 조이스틱 반지름(44px) + 캐릭터 여유(26px) 안에 들어오면 더 옅게
+        overlap = Math.hypot(px - jx, py - jy) < 70;
+      }
+    } catch (e) {}
+    if (LT.last.joyOverlap !== overlap) {
+      LT.last.joyOverlap = overlap;
+      joy.classList.toggle('lite-joy-overlap', overlap);
+    }
+  }
   function liteUpdateHudDom(inRun) {
     var hud = $('lite-hud');
     if (!hud) return;
@@ -50285,6 +50322,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
       }
     }
 
+    liteUpdateJoyOverlap(inRun);
     liteUpdateHudDom(inRun);
     liteUpdateSkillButton(now, false);
   }
@@ -50389,6 +50427,8 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
       justDodgeStamBonus: LITE_JUSTDODGE_STAM_BONUS, justDodgeCdCut: LITE_JUSTDODGE_CD_CUT,
       stamRegenMul: LITE_STAM_REGEN_MUL, dashStamDelayCut: LITE_DASH_STAM_DELAY_CUT,
       hordeEarlySpeed: LITE_HORDE_EARLY_SPEED,
+      cameraAnchorY: LITE_CAMERA_ANCHOR_Y, moveSpeed: LITE_MOVE_SPEED,
+      joyOpacity: LITE_JOY_OPACITY, joyRestingOpacity: LITE_JOY_RESTING_OPACITY, joyOverlapOpacity: LITE_JOY_OVERLAP_OPACITY,
       joyDeadzone: JOY_DEADZONE, joyCurve: JOY_CURVE, joyEaseTau: JOY_EASE_TAU, frostBreatherSec: LITE_FROST_BREATHER_SEC, frostBreatherSpeed: LITE_FROST_BREATHER_SPEED,
       dashDistancePxIdle: Math.round(680 * LITE_DASH_SPEED_MUL * 0.16),
       camZoomAt390: +clamp(390 / LITE_CAM_VIEW_W, LITE_CAM_ZOOM_MIN, 1.05).toFixed(3)
