@@ -2782,7 +2782,7 @@
                     <span class="menu-hub-icon"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-monitor"/></svg></span>
                     <span>
                         <span class="menu-hub-title">디스플레이</span>
-                        <span class="menu-hub-desc" style="display:block">화면 시야(카메라 줌) · 전체화면 · 가로모드</span>
+                        <span class="menu-hub-desc" style="display:block">화면 시야(카메라 줌) · 전체화면 · 세로모드</span>
                     </span>
                 </button>
                 <button type="button" class="menu-hub-btn" onclick="openMenuPanel('combat')">
@@ -2887,8 +2887,8 @@
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-800/70 border border-slate-700 rounded-lg px-3 py-2">
                     <div>
-                        <div class="text-xs font-black text-fuchsia-300 dp-inline-ico"><span class="dp-row-ico"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-phone"/></svg></span>가로모드 잠금</div>
-                        <div class="text-[10px] text-slate-400">전체화면 진입 시 자동으로 가로모드 고정을 시도합니다. (지원 브라우저에서만 적용)</div>
+                        <div class="text-xs font-black text-fuchsia-300 dp-inline-ico"><span class="dp-row-ico"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-phone"/></svg></span>세로모드 잠금</div>
+                        <div class="text-[10px] text-slate-400">전체화면 진입 시 자동으로 세로모드 고정을 시도합니다. (지원 브라우저에서만 적용)</div>
                     </div>
                     <button onclick="lockLandscapeManually()" class="px-2.5 py-1 rounded text-[11px] font-black border bg-slate-900 text-slate-300 border-slate-600 shrink-0">지금 시도</button>
                 </div>
@@ -48762,7 +48762,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   'use strict';
 
   var LITE_VERSION = 'v0.2.0';
-  var LITE_BUILD = '20261224.16';
+  var LITE_BUILD = '20261224.17';
   var COMBO_WINDOW_MS_CFG = 2000; // BUILD 20261224.2: 3.0s → 2.0s combo window
   var LITE_BADGE = 'LITE ' + LITE_VERSION + ' · BUILD ' + LITE_BUILD;
   var FULL_GAME_URL = 'https://rarics-cloud.github.io/DungeonParticle/';
@@ -49162,8 +49162,63 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     try { if (orig.setInputMode) orig.setInputMode(mode); } catch (e) {}
     liteHideEngineChrome();
   };
-  window.tryEnterMobileFullscreen = function () { /* Lite is portrait — never force landscape fullscreen */ };
-  window.tryLockLandscape = function () {};
+  /* BUILD 20261224.17 — Lite 세로 전체화면: 가로 잠금을 막으려다 전체화면 진입까지 빈 함수로 막아 둔 것을 고친다.
+     타이틀 탭(dismissTitleScreen)·모드 선택(chooseGameMode) 같은 사용자 입력 시점에 엔진이 부르는
+     tryEnterMobileFullscreen을 세로 전체화면 요청으로 바꾸고, 방향 잠금은 portrait로 시도한다(실패해도 진행 무영향).
+     엔진의 toggleFullscreen·dpReenterFullscreen도 tryLockLandscape를 부르므로 그 경로도 세로 잠금이 된다. */
+  var liteAutoFsDone = false;
+  var liteAutoFsPending = false;
+  function liteLockPortrait() {
+    try {
+      var so = (typeof screen !== 'undefined') ? screen.orientation : null;
+      if (so && typeof so.lock === 'function') {
+        var p = so.lock('portrait');
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      }
+    } catch (e) {}
+  }
+  window.tryLockLandscape = liteLockPortrait; // 이름은 엔진 호출부 호환용, 실제 동작은 세로 잠금
+  window.lockLandscapeManually = function () {
+    liteLockPortrait();
+    try {
+      if (typeof showFullscreenToast === 'function') showFullscreenToast('세로모드 잠금을 시도했습니다. (전체화면 · 지원 브라우저에서만 적용됩니다)');
+    } catch (e) {}
+  };
+  // 진입 경로와 무관하게 전체화면이 되면 세로 잠금을 다시 시도한다 (promise 없는 브라우저의 타이밍 보완)
+  document.addEventListener('fullscreenchange', function () {
+    if (document.fullscreenElement || document.webkitFullscreenElement) liteLockPortrait();
+  });
+  document.addEventListener('webkitfullscreenchange', function () {
+    if (document.fullscreenElement || document.webkitFullscreenElement) liteLockPortrait();
+  });
+  window.tryEnterMobileFullscreen = function () {
+    if (liteAutoFsDone || liteAutoFsPending) return;
+    try {
+      if (typeof isMobileTouchDevice === 'function' && !isMobileTouchDevice()) return;
+      if (document.fullscreenElement || document.webkitFullscreenElement) { liteAutoFsDone = true; liteLockPortrait(); return; }
+      var root = document.documentElement;
+      var done = function () { liteAutoFsPending = false; liteAutoFsDone = true; liteLockPortrait(); };
+      var fail = function () { liteAutoFsPending = false; }; // 실패하면 다음 입력(모드 선택)에서 다시 시도
+      if (root.requestFullscreen) {
+        liteAutoFsPending = true;
+        var p = root.requestFullscreen({ navigationUI: 'hide' });
+        if (p && typeof p.then === 'function') {
+          p.then(done).catch(function () {
+            try {
+              var p2 = root.requestFullscreen();
+              if (p2 && typeof p2.then === 'function') p2.then(done).catch(fail);
+              else done();
+            } catch (e) { fail(); }
+          });
+        } else done();
+      } else if (root.webkitRequestFullscreen) {
+        root.webkitRequestFullscreen();
+        done();
+      } else {
+        window.scrollTo(0, 1); // 전체화면 API 없는 브라우저(iPhone Safari 등)는 주소창 접기만 시도
+      }
+    } catch (e) { liteAutoFsPending = false; }
+  };
 
   window.draw = function () {
     // Lite 표시 끄기: 함수를 거치지 않고 floatingTexts 에 직접 push 되는 숫자까지 그리기 전에 비운다
