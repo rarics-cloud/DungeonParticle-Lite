@@ -1580,6 +1580,31 @@
             .guide-head { padding: 6px 8px; }
             .guide-copy { font-size: 10px; line-height: 1.5; }
         }
+        /* BUILD 20261224.20 : Lite 가이드 (스킬 사용법 · 모드 설명 · 이동/회피 · 성장/장비) */
+        .lite-guide-body { display: none; padding: 2px 10px 11px; }
+        .guide-item.open .lite-guide-body { display: block; }
+        .lite-guide-zx { display: flex; align-items: flex-start; justify-content: center; gap: 14px; padding: 10px 4px 8px; margin: 4px 0 8px; background: #070b11; border: 2px solid #35465b; }
+        .lite-guide-btnwrap { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+        .lite-guide-btn { position: relative; width: 64px; height: 64px; border-radius: 50%; border: 3px solid #fb923c; background: rgba(10,14,22,.85); display: flex; align-items: center; justify-content: center; }
+        .lite-guide-btn .lite-guide-ico { display: flex; align-items: center; justify-content: center; }
+        .lite-guide-btn canvas { width: 36px; height: 36px; image-rendering: pixelated; }
+        .lite-guide-arc { position: absolute; inset: -3px; border-radius: 50%; border: 4px solid transparent; border-top-color: #facc15; border-right-color: #facc15; transform: rotate(-24deg); pointer-events: none; }
+        .lite-guide-btnlab { font-size: 10px; font-weight: 900; color: #e2e8f0; }
+        .lite-guide-arrow { align-self: center; text-align: center; font-size: 10px; font-weight: 900; color: #facc15; line-height: 1.35; padding-bottom: 16px; }
+        .lite-guide-arrow .arr { display: block; font-size: 17px; color: #f2c66d; }
+        .lite-guide-line { display: flex; gap: 7px; margin-top: 7px; font-size: 11px; font-weight: 700; line-height: 1.55; color: #cbd5e1; word-break: keep-all; }
+        .lite-guide-line .n { flex: 0 0 auto; font-weight: 900; color: #facc15; }
+        .lite-guide-line b { color: #fde047; font-weight: 900; }
+        .lite-guide-types { display: flex; justify-content: space-between; gap: 4px; margin-top: 10px; padding-top: 8px; border-top: 1px solid #2b3a4f; }
+        .lite-guide-type { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+        .lite-guide-type .pair { display: flex; gap: 2px; }
+        .lite-guide-type canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+        .lite-guide-type .tlab { font-size: 10px; font-weight: 900; color: #e2e8f0; }
+        .lite-guide-box { margin-top: 8px; padding: 9px 10px; background: #0a101b; border: 2px solid #40516a; }
+        .lite-guide-box .bt { font-size: 12.5px; font-weight: 900; color: #f2c66d; }
+        .lite-guide-box .bs { font-size: 10px; font-weight: 900; color: #94a3b8; margin-top: 1px; }
+        .lite-guide-box .bc { font-size: 11px; font-weight: 700; line-height: 1.6; color: #cbd5e1; margin-top: 5px; word-break: keep-all; }
+        .lite-guide-box .bc b { color: #fde047; font-weight: 900; }
         /* ===== v1.7 메인 메뉴(로비) : 게임 시작 / 도감 보기 / 옵션 / 나가기 ===== */
         #lobby-overlay {
             position: fixed; inset: 0; z-index: 10044;
@@ -2578,7 +2603,7 @@
                     <span class="lobby-icon lobby-icon-hero"><canvas id="lobby-hero-canvas" class="lobby-hero-canvas" width="30" height="36" aria-hidden="true"></canvas></span>
                     <span class="lobby-copy">
                         <span class="lobby-name">게임 시작</span>
-                        <span class="lobby-desc">연습하기 · 모험 · 호드 · 보스 러시 · 미니게임</span>
+                        <span class="lobby-desc">서바이벌 · 보스러시</span>
                     </span>
                 </button>
                 <button type="button" class="lobby-btn" data-lobby="codex" onclick="lobbyOpenCodex()">
@@ -2768,7 +2793,7 @@
                     <span class="menu-hub-icon"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-pad"/></svg></span>
                     <span>
                         <span class="menu-hub-title">모드 변경</span>
-                        <span class="menu-hub-desc" style="display:block">연습하기 · 모험 · 호드 · 보스 러시 · 미니게임</span>
+                        <span class="menu-hub-desc" style="display:block">서바이벌 · 보스러시</span>
                     </span>
                 </button>
                 <button type="button" class="menu-hub-btn" onclick="openMenuPanel('keys')">
@@ -2810,7 +2835,7 @@
                     <span class="menu-hub-icon"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-book"/></svg></span>
                     <span>
                         <span class="menu-hub-title">📖 가이드</span>
-                        <span class="menu-hub-desc" style="display:block">성장·전투·저스트 회피·스킬·장비·모험 가이드</span>
+                        <span class="menu-hub-desc" style="display:block">스킬 사용법 · 모드 설명 · 이동/회피 · 성장/장비</span>
                     </span>
                 </button>
                 <button type="button" class="menu-hub-btn" id="menu-hub-totitle" onclick="goToTitleFromMenu()">
@@ -3055,7 +3080,88 @@
                 </div>
                 <div id="title-panel-body"></div>
             </div>
-            <!-- v3.4.15 : 📖 가이드 — 튜토리얼 수업을 순서대로 그림 + 글로 다시 보기 -->
+            <!-- BUILD 20261224.20 : Lite 가이드 — 스킬 사용법 · 모드 설명 · 이동/회피 · 성장/장비 -->
+            <div id="menu-panel-guide" class="menu-panel hidden">
+                <div class="menu-panel-head">
+                    <span class="menu-panel-title"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-book"/></svg>가이드</span>
+                    <button type="button" class="menu-back-btn" onclick="closeMenuPanel()">← 메뉴</button>
+                </div>
+                <div class="guide-lead">Lite 전용 · 스킬 사용법과 모드 설명</div>
+                <div class="guide-list">
+                    <div class="guide-item open">
+                        <button type="button" class="guide-head" onclick="liteGuideToggle(this)">
+                            <span class="guide-no">1</span><span class="guide-title">스킬 사용법 (Lite)</span><span class="guide-caret">닫기 ▲</span>
+                        </button>
+                        <div class="lite-guide-body">
+                            <div class="lite-guide-zx">
+                                <div class="lite-guide-btnwrap">
+                                    <div class="lite-guide-btn" id="lite-guide-z-btn"><span class="lite-guide-ico" id="lite-guide-z-icon"></span></div>
+                                    <div class="lite-guide-btnlab">왼쪽 Z</div>
+                                </div>
+                                <div class="lite-guide-arrow"><span class="arr">→</span>노란 링<br>2초</div>
+                                <div class="lite-guide-btnwrap">
+                                    <div class="lite-guide-btn" id="lite-guide-x-btn"><span class="lite-guide-arc"></span><span class="lite-guide-ico" id="lite-guide-x-icon"></span></div>
+                                    <div class="lite-guide-btnlab">오른쪽 X</div>
+                                </div>
+                            </div>
+                            <div class="lite-guide-line"><span class="n">1</span><span><b>평타는 자동</b> — 사거리 안의 적을 자동으로 공격합니다. 이동하면서 싸우세요.</span></div>
+                            <div class="lite-guide-line"><span class="n">2</span><span><b>왼쪽 Z → 오른쪽 X</b> — Z를 누르면 X 버튼에 노란 링이 2초 동안 줄어듭니다. 링이 끝나기 전에 X를 누르면 연계 강화!</span></div>
+                            <div class="lite-guide-line"><span class="n">3</span><span><b>X만 눌러도 발동</b> — 강화 없이 바로 나갑니다. 쿨타임은 버튼 링과 숫자로 표시됩니다.</span></div>
+                            <div class="lite-guide-line"><span class="n">·</span><span>유형마다 아이콘이 달라요. 지금 고른 유형의 아이콘이 위에 표시됩니다.</span></div>
+                            <div class="lite-guide-types">
+                                <div class="lite-guide-type"><span class="pair"><span class="lite-guide-tico" data-type="power" data-key="z"></span><span class="lite-guide-tico" data-type="power" data-key="x"></span></span><span class="tlab">파괴형</span></div>
+                                <div class="lite-guide-type"><span class="pair"><span class="lite-guide-tico" data-type="combo" data-key="z"></span><span class="lite-guide-tico" data-type="combo" data-key="x"></span></span><span class="tlab">연계형</span></div>
+                                <div class="lite-guide-type"><span class="pair"><span class="lite-guide-tico" data-type="special" data-key="z"></span><span class="lite-guide-tico" data-type="special" data-key="x"></span></span><span class="tlab">마검형</span></div>
+                                <div class="lite-guide-type"><span class="pair"><span class="lite-guide-tico" data-type="baldo" data-key="z"></span><span class="lite-guide-tico" data-type="baldo" data-key="x"></span></span><span class="tlab">발도형</span></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="guide-item">
+                        <button type="button" class="guide-head" onclick="liteGuideToggle(this)">
+                            <span class="guide-no">2</span><span class="guide-title">모드 설명</span><span class="guide-caret">열기 ▼</span>
+                        </button>
+                        <div class="lite-guide-body">
+                            <div class="lite-guide-box">
+                                <div class="bt">서바이벌</div>
+                                <div class="bs">웨이브 버티기 · 한 손 생존전</div>
+                                <div class="bc">몰려오는 적을 버티며 레벨업합니다.<br>등장 예고 링이 뜨면 그 자리에 적이 나타납니다.<br><b>노란 링 = 일반 · 빨간 링 = 정예/보스</b><br>예고 중에는 서로 맞지 않습니다.</div>
+                            </div>
+                            <div class="lite-guide-box">
+                                <div class="bt">보스러시</div>
+                                <div class="bs">10보스 랜덤 · 노말 · 타임어택</div>
+                                <div class="bc">보스 10명을 순서대로 상대합니다.<br>빠르게 깰수록 기록이 좋아집니다.<br><b>10층을 완주하면 마왕 보상 장비 3종</b>이 상점에 해금됩니다.</div>
+                            </div>
+                            <div class="lite-guide-box">
+                                <div class="bt">공통</div>
+                                <div class="bc">시작 전에 스킬 유형을 고르고, 로비에서 장비를 장착합니다.<br>물약은 한 판 안에서만 씁니다.</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="guide-item">
+                        <button type="button" class="guide-head" onclick="liteGuideToggle(this)">
+                            <span class="guide-no">3</span><span class="guide-title">이동 · 회피</span><span class="guide-caret">열기 ▼</span>
+                        </button>
+                        <div class="lite-guide-body">
+                            <div class="lite-guide-line"><span class="n">1</span><span><b>이동</b> — 화면 아무 곳이나 누르고 끌면 그 자리에 조이스틱이 생깁니다. 손가락을 떼면 사라져요.</span></div>
+                            <div class="lite-guide-line"><span class="n">2</span><span><b>회피</b> — 빠르게 튕기듯 밀면 그 방향으로 회피합니다. 회피 중에는 잠깐 무적이에요.</span></div>
+                            <div class="lite-guide-line"><span class="n">3</span><span><b>스태미너</b> — 회피할 때 씁니다. 다 쓰면 회복될 때까지 회피할 수 없어요.</span></div>
+                            <div class="lite-guide-line"><span class="n">4</span><span><b>저스트 회피</b> — 적 공격이 닿기 직전에 회피하면 무적이 길어지고 다음 스킬이 강해집니다.</span></div>
+                            <div class="lite-guide-line"><span class="n">·</span><span>키보드에서는 WASD·방향키 이동, Z/X 스킬, 물약 키를 씁니다. 키 설정에서 바꿀 수 있어요.</span></div>
+                        </div>
+                    </div>
+                    <div class="guide-item">
+                        <button type="button" class="guide-head" onclick="liteGuideToggle(this)">
+                            <span class="guide-no">4</span><span class="guide-title">성장 · 장비</span><span class="guide-caret">열기 ▼</span>
+                        </button>
+                        <div class="lite-guide-body">
+                            <div class="lite-guide-line"><span class="n">1</span><span><b>레벨업은 자동</b> — 적을 잡아 경험치를 모으면 알아서 강해집니다. 스킬트리는 없어요.</span></div>
+                            <div class="lite-guide-line"><span class="n">2</span><span><b>장비 장착</b> — 로비 장비 화면에서 무기·방어구·장신구를 탭해 장착하고, 다시 탭하면 해제합니다.</span></div>
+                            <div class="lite-guide-line"><span class="n">3</span><span><b>장비 해금</b> — 보스를 처치하거나 정비 상점에서 골드로 해금합니다. 해금한 장비는 계속 남아요.</span></div>
+                            <div class="lite-guide-line"><span class="n">4</span><span><b>물약</b> — 상점에서 사서 한 판 동안 씁니다. 안 쓰고 끝나면 사라져요.</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
         </div>
     </div>
@@ -47896,7 +48002,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   'use strict';
 
   var LITE_VERSION = 'v0.2.0';
-  var LITE_BUILD = '20261224.19';
+  var LITE_BUILD = '20261224.20';
   var COMBO_WINDOW_MS_CFG = 2000; // BUILD 20261224.2: 3.0s → 2.0s combo window
   var LITE_BADGE = 'LITE ' + LITE_VERSION + ' · BUILD ' + LITE_BUILD;
   var FULL_GAME_URL = 'https://rarics-cloud.github.io/DungeonParticle/';
@@ -48038,6 +48144,40 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     } catch (e) {}
   }
   liteInstallGumihoCodexSprite();
+
+  /* BUILD 20261224.20 : Lite 가이드 — 패널은 정적 HTML, 열 때마다 현재 유형 아이콘을 실제 스킬 아이콘으로 칠한다 */
+  window.liteGuideToggle = function (head) {
+    try {
+      var item = head && head.parentElement;
+      if (!item) return;
+      var willOpen = !item.classList.contains('open');
+      var list = item.parentElement;
+      if (list) Array.prototype.forEach.call(list.querySelectorAll('.guide-item'), function (it) {
+        it.classList.remove('open');
+        var c = it.querySelector('.guide-caret');
+        if (c) c.textContent = '열기 ▼';
+      });
+      if (willOpen) {
+        item.classList.add('open');
+        var caret = item.querySelector('.guide-caret');
+        if (caret) caret.textContent = '닫기 ▲';
+      }
+    } catch (e) {}
+  };
+  window.renderTutGuide = function () {
+    try {
+      var meta = TYPE_META[LT.type] || TYPE_META.power;
+      litePaintSkillIcon($('lite-guide-z-icon'), LT.type, 'z', meta);
+      litePaintSkillIcon($('lite-guide-x-icon'), LT.type, 'x', meta);
+      var zb = $('lite-guide-z-btn'), xb = $('lite-guide-x-btn');
+      if (zb) zb.style.borderColor = meta.sk;
+      if (xb) xb.style.borderColor = meta.sk;
+      Array.prototype.forEach.call(document.querySelectorAll('.lite-guide-tico'), function (el) {
+        var t = el.getAttribute('data-type'), k = el.getAttribute('data-key');
+        if (TYPE_META[t]) litePaintSkillIcon(el, t, k, TYPE_META[t]);
+      });
+    } catch (e) {}
+  };
 
   // 장비 모달의 캐릭터 미리보기 캔버스 id('inventory-character')를 Lite 모달이 차지하도록
   // 엔진 인벤토리 모달(숨김) 안의 같은 id 캔버스를 옛 id로 바꿔 둔다 (drawInventoryCharacter 는 getElementById 사용).
