@@ -26415,16 +26415,13 @@
             //   슬로우 타이머는 리셋/연장하지 않고 그대로 흘러가게 둔다.
             if ((player.justTimeSlowTimer || 0) <= 0) player.justTimeSlowTimer = JUST_TIME_SLOW_DURATION;
             if ((player.dpJustChainTimer || 0) <= 0) player.dpJustChain = 0;
-            const mpRates = [0.35, 0.22, 0.12];
-            const mpRate = mpRates[Math.min(2, player.dpJustChain || 0)];
             player.dpJustChain = Math.min(3, (player.dpJustChain || 0) + 1);
             player.dpJustChainTimer = 4;
-            if (mpWasFull) {
-                player.dpFullChargeTimer = 5;
-                addFloatingText(player.x, player.y - 70, '만땅 충전!', '#38bdf8');
-                spawnParticles(player.x, player.y - 12, '#38bdf8', 14, 170);
-                spawnParticles(player.x, player.y - 12, '#e0f2fe', 7, 120);
-            }
+            // Lite : MP가 없으므로 저스트 회피 성공 시 만땅 충전(다음 스킬 +10%)을 바로 부여한다.
+            player.dpFullChargeTimer = 5;
+            addFloatingText(player.x, player.y - 70, '만땅 충전!', '#38bdf8');
+            spawnParticles(player.x, player.y - 12, '#38bdf8', 14, 170);
+            spawnParticles(player.x, player.y - 12, '#e0f2fe', 7, 120);
             // v3.6.7 : 저스트 회피 리턴 강화 — 진행 중인 스킬 쿨타임 1.2초 단축
             player.cdZ = Math.max(0, (player.cdZ || 0) - 1.2);
             player.cdX = Math.max(0, (player.cdX || 0) - 1.2);
@@ -26907,10 +26904,9 @@
                     damageEnemy(en2, extraDmg, 120, x, y, { kind: 'resonance' });
                 }
             }
-            if (mpBack > 0) {
-                addFloatingText(x, y - 46, `공명 파동! 피해 +${Math.round((0.10 * n) * 100)}%`, '#93c5fd');
-                updateHUD();
-            }
+            // Lite : MP 반환이 없으므로 공명 파동 문구만 띄운다.
+            addFloatingText(x, y - 46, `공명 파동! 피해 +${Math.round((0.10 * n) * 100)}%`, '#93c5fd');
+            updateHUD();
             playSound('magic');
             screenShake = Math.max(screenShake, 4 + n);
             return extraDmg;
@@ -36044,7 +36040,26 @@
         // v3.7.2 : 적 상태 표시(▲ 버프 · 상태이상 도트 · ▼ 디버프) 한 줄의 기준 좌표
         //   전역 렌더(drawEnemyStatusDots)와 요괴의 숲 포그 위 투과 레이어(dpYokaiDrawFogOverlay)가 이 헬퍼를 공유해
         //   초록 ▲가 서로 다른 Y에 겹쳐 2개로 보이지 않는다. (항상 딱 1개)
-        //   머리 위 살짝 공중에 뜨도록 기존 en.y - 34에서 12px 위(-46)로 올리고, 키 큰 몹(거대 어둑시니 등)은 머리 꼭대기에서 최소 14px 띄운다.
+        //   머리 위 살짝 공중에 뜨도록 기존 en.y - 34에서 12px 위(-46)로 올리고, 키 큰 몹은 머리 꼭대기에서 최소 14px 띄운다.
+        // Lite : 요괴의 숲 제거 때 이 헬퍼까지 지워져 상태 표시가 매 프레임 오류를 찍던 것을 복원했다.
+        function dpEnemyStatusDotBase(en) {
+            let baseY = en.isBoss
+                ? en.y - (en.isSalamanderKing ? (Math.round(en.scale * 13.5) + Math.round((en.skJumpH || 0) * 96))
+                    : (en.isHydra ? Math.round(en.scale * 8.6) : ((en.isDeathKnight || en.isAbyssLord) ? 62 : 48))) - 8
+                : en.y - 46;
+            if (!en.isBoss) {
+                try {
+                    let headTop = null;
+                    if (typeof ENEMY_SPRITES !== 'undefined' && ENEMY_SPRITES[en.type]) {
+                        const spr = ENEMY_SPRITES[en.type];
+                        const sc = en.scale || 3;
+                        headTop = en.y - (spr.length * sc) / 2;
+                    }
+                    if (headTop !== null && isFinite(headTop)) baseY = Math.min(baseY, headTop - 14);
+                } catch (e) { dpWarn(e, 'dpEnemyStatusDotBase'); }
+            }
+            return { x: en.x, y: baseY };
+        }
         // 한 줄 배치 : [초록 ▲ 버프] [상태이상 도트들] [빨강 ▼ 디버프] — 서로 겹치지 않게 나란히
         //   drawEnemyStatusDots와 포그 위 투과 레이어가 같은 배치 결과를 쓴다 (▲ 좌표 완전 일치)
         function dpEnemyStatusRowLayout(en) {
@@ -41425,6 +41440,25 @@
         function updateDemonDust() {}
         function drawDemonKingUnit() {}
         function drawDemonMobWeaponFx() {}
+        // Lite : 마계 제거 때 같이 지워져 머맨 창 궤적이 조용히 실패하던 것을 머맨 전용으로 복원했다.
+        function dpDrawMobAtkFx(en, bx, by, sc, p, ang) {
+            if (en.type !== 'merman') return;
+            if (en.merThrustState !== 'windup' && en.merThrustState !== 'thrust') return;
+            const px = (x, y, c, sz) => { ctx.fillStyle = c; ctx.fillRect(Math.floor(x / 2) * 2, Math.floor(y / 2) * 2, sz || 3, sz || 3); };
+            let ext;
+            if (p < 0.45) ext = 26 - 18 * (p / 0.45);
+            else if (p < 0.68) ext = 8 + 132 * ((p - 0.45) / 0.23);
+            else ext = 140 - 104 * ((p - 0.68) / 0.32);
+            const ux = Math.cos(ang), uy = Math.sin(ang);
+            const hx = bx + ux * 10, hy = by - 6 + uy * 10;
+            const tipX = hx + ux * ext, tipY = hy + uy * ext;
+            for (let d = 0; d <= ext; d += 4) px(hx + ux * d, hy + uy * d, d > ext - 16 ? '#e2e8f0' : '#94a3b8', 3);
+            const nx = -uy, ny = ux;
+            for (let k = -1; k <= 1; k++) {
+                for (let d = 0; d <= 16; d += 4) px(tipX + ux * d + nx * k * 6, tipY + uy * d + ny * k * 6, '#f8fafc', 3);
+            }
+            px(tipX + ux * 20, tipY + uy * 20, '#a7f3d0', 4);
+        }
         function dpDemonKingP3Active() { return false; }
         function dpYokaiAI() {}
         function dpYokaiMobDraw() {}
@@ -48701,7 +48735,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   'use strict';
 
   var LITE_VERSION = 'v0.2.0';
-  var LITE_BUILD = '20261224.11';
+  var LITE_BUILD = '20261224.13';
   var COMBO_WINDOW_MS_CFG = 2000; // BUILD 20261224.2: 3.0s → 2.0s combo window
   var LITE_BADGE = 'LITE ' + LITE_VERSION + ' · BUILD ' + LITE_BUILD;
   var FULL_GAME_URL = 'https://rarics-cloud.github.io/DungeonParticle/';
@@ -48709,7 +48743,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   var COMBO_WINDOW_MS = COMBO_WINDOW_MS_CFG;
   var CD_SHORT_MS = 2900;
   var CD_LONG_MS = 6000;
-  var SPIN_MAX_MS = 2800;
+  var SPIN_MAX_MS = 1600; // 연계형 X: 한 번 누르면 떼어도 1.6초 자동 회전베기 (홀드 유지 아님)
 
   /* BUILD 20261224.4 — 한 손 컨트롤 보정 · 초반 난이도 완화 · 조이스틱 감도 */
   var LITE_CAM_VIEW_W = 600;               // 세로 카메라 가로 시야 520px → 600px
@@ -49833,7 +49867,9 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
       try { if (player.holdZ) skillZRelease(); } catch (e) {}
     }
     LT.zCdTotal = liteNativeCdMs('z'); LT.zCdEnd = now + LT.zCdTotal;
-    LT.windowEnd = now + COMBO_WINDOW_MS;
+    // 연계형 Z는 난무 채널이 약 1.6초 이어지므로, 연계 창 2초는 난무가 끝난 뒤부터 세야 한다.
+    // (창을 Z 누른 순간부터 세면 난무가 창을 다 먹어 X를 눌러도 연계가 안 붙었다)
+    LT.windowEnd = now + COMBO_WINDOW_MS + (type === 'combo' ? 1600 : 0);
     // 연계 증뎀 판정(엔진 lastZTime 1.8초 창)을 Lite 연계 창 2.0초와 끝나는 시점이 같게 맞춘다
     try { player.lastZTime = now / 1000 + (COMBO_WINDOW_MS / 1000 - 1.8); } catch (e) {}
     try { player.zLinkTimer = Math.max(player.zLinkTimer || 0, COMBO_WINDOW_MS / 1000); player.zLinkTree = currentTree; } catch (e) {}
@@ -49854,11 +49890,14 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
       }
     } catch (e) {}
     if (type === 'combo') {
-      // 연계형 2타 = real spinning slash 회전참 (hold channel; chases nearby enemies while held, capped at 2.8s)
+      // 연계형 2타 = real spinning slash 회전참 (한 번 누르면 1.6초 자동 회전 + 가까운 적 추적, Z 연타 중 눌러도 전환)
       if (player.spinChannel) return;
       liteClearZLink();
+      // 엔진 연계 판정(lastZTime 1.8초)은 Z 난무 시작 시각 기준이라 Lite 노란 타이머와 어긋난다.
+      // 노란 타이머(연계 창) 안에서 눌렀으면 연계로 확정하고, 창 밖 단독이면 연계 없이 나간다.
+      try { player.lastZTime = inWindow ? now / 1000 : 0; } catch (e) {}
       try { startSpinChannel(); } catch (e) {}
-      if (player.spinChannel) { LT.stage = 'spin'; LT.spinStart = now; LT.spinHeld = true; LT.chasing = false; }
+      if (player.spinChannel) { LT.stage = 'spin'; LT.spinStart = now; LT.spinHeld = true; LT.chasing = false; LT.windowEnd = 0; }
       return;
     }
     // 파괴형(직선 파동) / 마검형(맞은 적 발밑 검기 폭발) / 발도형(일섬)
@@ -49868,7 +49907,11 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
       try {
         var ch = player.chargeX;
         if (inWindow) { ch.t = Math.max(ch.t, X_CHARGE_FULL_TIME); ch.ratio = 1; }
-        else { ch.t = 0; ch.ratio = 0; ch.isChain = false; }
+        else {
+          ch.ratio = 0; ch.isChain = false;
+          // 발도형은 최소 홀드(BALDO_X_MIN_CHARGE) 미만이면 발동이 취소되므로, 단독 X도 최소 시간은 채워 기본 위력으로 나가게 한다
+          ch.t = (type === 'baldo') ? BALDO_X_MIN_CHARGE : 0;
+        }
         endXCharge('fire');
       } catch (e) {}
     }
@@ -49902,13 +49945,9 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     LT.xCdTotal = liteNativeCdMs('x'); LT.xCdEnd = now + LT.xCdTotal;
   }
   function liteSkillUp(key) {
-    if (key && key !== 'x') return;
-    var now = nowMs();
-    if (LT.stage === 'spin' && LT.spinHeld) {
-      LT.spinHeld = false;
-      try { if (player.spinChannel) endSpinChannel('release'); } catch (e) {}
-      liteFinishSpin(now);
-    }
+    // 연계형 X 회전베기는 한 번 누르면 자동 지속(SPIN_MAX_MS)이라, 버튼을 떼도 끊지 않는다.
+    // X 쿨타임은 회전이 끝난 뒤(liteFinishSpin)부터 따로 돈다 — Z 쿨과 분리.
+    return;
   }
 
   /* ---------------------------------------------------------------- one-hand pointer input (drag = move, flick = native dash) */
