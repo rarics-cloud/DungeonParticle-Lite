@@ -3146,6 +3146,7 @@
                             <div class="lite-guide-line"><span class="n">2</span><span><b>회피</b> — 빠르게 튕기듯 밀면 그 방향으로 회피합니다. 회피 중에는 잠깐 무적이에요.</span></div>
                             <div class="lite-guide-line"><span class="n">3</span><span><b>스태미너</b> — 회피할 때 씁니다. 다 쓰면 회복될 때까지 회피할 수 없어요.</span></div>
                             <div class="lite-guide-line"><span class="n">4</span><span><b>저스트 회피</b> — 적 공격이 닿기 직전에 회피하면 무적이 길어지고 다음 스킬이 강해집니다.</span></div>
+                            <div class="lite-guide-line"><span class="n">5</span><span><b>빙결·석화</b> — 몸이 굳으면 조이스틱을 좌우로 번갈아 흔들어 깨세요.</span></div>
                             <div class="lite-guide-line"><span class="n">·</span><span>키보드에서는 WASD·방향키 이동, C 회피, Z/X 스킬, 물약 키를 씁니다. 회피 키는 키 설정에서 바꿀 수 있어요. 게임패드 회피는 L1/LB입니다.</span></div>
                         </div>
                     </div>
@@ -5036,21 +5037,119 @@
             DP_HERO_TINT_CACHE.set(color, cv);
             return cv;
         }
+        // LITE_BUILD 20261225.1 : 석화·빙결은 네모 오버레이가 아니라 주인공 자체를 재색칠한다.
+        // 아틀라스 전체를 모드별로 한 번만 변환하고, 프레임+금 단계별 셀을 캐시해 매 프레임 픽셀 연산을 피한다.
+        const DP_HERO_STATUS_CACHE = new Map();
+        function dpHeroStatusAtlas(mode) {
+            const key = 'atlas:' + mode;
+            let cv = DP_HERO_STATUS_CACHE.get(key);
+            if (cv) return cv;
+            cv = document.createElement('canvas');
+            cv.width = DP_HERO_IMG.naturalWidth; cv.height = DP_HERO_IMG.naturalHeight;
+            const c = cv.getContext('2d');
+            c.drawImage(DP_HERO_IMG, 0, 0);
+            try {
+                const img = c.getImageData(0, 0, cv.width, cv.height);
+                const d = img.data;
+                for (let i = 0; i < d.length; i += 4) {
+                    if (!d[i + 3]) continue;
+                    const lum = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+                    if (mode === 'stone') {
+                        // 회청색 돌: 원래 명암을 6단계로 눌러 머리카락·얼굴·칼 실루엣은 남긴다.
+                        const lv = lum < 28 ? 30 : lum < 62 ? 50 : lum < 105 ? 72 : lum < 150 ? 98 : lum < 198 ? 128 : 166;
+                        d[i] = Math.round(lv * 0.86); d[i + 1] = Math.round(lv * 0.95); d[i + 2] = Math.min(255, Math.round(lv * 1.10));
+                    } else {
+                        // 빙결: 얼음빛 청백색으로 바꾸되 어두운 외곽과 명암 차이는 유지한다.
+                        const lv = lum < 28 ? 42 : lum < 62 ? 76 : lum < 105 ? 116 : lum < 150 ? 158 : lum < 198 ? 202 : 238;
+                        d[i] = Math.round(lv * 0.62); d[i + 1] = Math.min(255, Math.round(lv * 0.88 + 18)); d[i + 2] = Math.min(255, Math.round(lv * 1.04 + 28));
+                    }
+                }
+                c.putImageData(img, 0, 0);
+            } catch (e) { /* 픽셀 접근이 막힌 환경에서는 원본 실루엣이라도 유지 */ }
+            DP_HERO_STATUS_CACHE.set(key, cv);
+            return cv;
+        }
+        function dpHeroStatusCell(frame, mode, stage) {
+            const st = Math.max(0, Math.min(6, stage | 0));
+            const key = 'cell:' + mode + ':' + frame + ':' + st;
+            let cv = DP_HERO_STATUS_CACHE.get(key);
+            if (cv) return cv;
+            const idx = DP_HERO_FRAMES.indexOf(frame);
+            if (idx < 0) return null;
+            const sx = (idx % DP_HERO_COLS) * DP_HERO_CELL_W;
+            const sy = Math.floor(idx / DP_HERO_COLS) * DP_HERO_CELL_H;
+            cv = document.createElement('canvas');
+            cv.width = DP_HERO_CELL_W; cv.height = DP_HERO_CELL_H;
+            const c = cv.getContext('2d');
+            c.drawImage(dpHeroStatusAtlas(mode), sx, sy, DP_HERO_CELL_W, DP_HERO_CELL_H, 0, 0, DP_HERO_CELL_W, DP_HERO_CELL_H);
+            if (st > 0) {
+                // 금은 별도 레이어에 그린 뒤 원본 알파로 잘라 캐릭터 표면에만 남긴다.
+                const crack = document.createElement('canvas');
+                crack.width = DP_HERO_CELL_W; crack.height = DP_HERO_CELL_H;
+                const g = crack.getContext('2d');
+                const paths = [
+                    [[82, 18], [74, 38], [84, 55], [70, 76]],
+                    [[74, 38], [54, 48], [46, 66]],
+                    [[70, 76], [88, 92], [80, 116]],
+                    [[84, 55], [104, 66], [110, 88]],
+                    [[54, 48], [60, 82], [48, 108]],
+                    [[88, 92], [66, 104], [70, 132]]
+                ];
+                g.lineCap = 'round'; g.lineJoin = 'round';
+                for (let i = 0; i < Math.min(st, paths.length); i++) {
+                    const path = paths[i];
+                    g.strokeStyle = mode === 'stone' ? 'rgba(15,23,42,0.92)' : 'rgba(224,242,254,0.95)';
+                    g.lineWidth = mode === 'stone' ? 6.2 : 4.6;
+                    g.beginPath(); g.moveTo(path[0][0], path[0][1]);
+                    for (let j = 1; j < path.length; j++) g.lineTo(path[j][0], path[j][1]);
+                    g.stroke();
+                    g.strokeStyle = mode === 'stone' ? 'rgba(203,213,225,0.55)' : 'rgba(56,189,248,0.65)';
+                    g.lineWidth = 2.0;
+                    g.beginPath(); g.moveTo(path[0][0] + 2, path[0][1] + 1);
+                    for (let j = 1; j < path.length; j++) g.lineTo(path[j][0] + 2, path[j][1] + 1);
+                    g.stroke();
+                }
+                g.globalCompositeOperation = 'destination-in';
+                g.drawImage(DP_HERO_IMG, sx, sy, DP_HERO_CELL_W, DP_HERO_CELL_H, 0, 0, DP_HERO_CELL_W, DP_HERO_CELL_H);
+                c.drawImage(crack, 0, 0);
+            }
+            if (mode === 'ice') {
+                // 몸에 붙은 작은 얼음 결정만 — 감옥·테두리·블록은 만들지 않는다.
+                const crystals = [[40, 48, -1], [108, 54, 1], [34, 96, -1], [112, 102, 1], [72, 20, 0]];
+                const n = Math.min(crystals.length, 2 + st);
+                for (let i = 0; i < n; i++) {
+                    const [x, y, dir] = crystals[i];
+                    c.fillStyle = i % 2 ? '#bae6fd' : '#e0f2fe';
+                    c.beginPath();
+                    c.moveTo(x, y - 10); c.lineTo(x + 6 + dir * 3, y + 2); c.lineTo(x, y + 8); c.lineTo(x - 6 + dir * 3, y + 2);
+                    c.closePath(); c.fill();
+                    c.fillStyle = 'rgba(56,189,248,0.75)';
+                    c.fillRect(x - 1, y - 7, 2, 11);
+                }
+            }
+            DP_HERO_STATUS_CACHE.set(key, cv);
+            return cv;
+        }
         // cx,cy 는 기존 스프라이트 중심 기준. 발끝이 cy + h*0.375 에 오게 맞춘다 (scale3 기준 그림자 위치).
-        function dpHeroAtlasDraw(c, frame, cx, cy, h, flip, rot, tintColor) {
+        function dpHeroAtlasDraw(c, frame, cx, cy, h, flip, rot, tintColor, statusVariant) {
             // 로딩 중에는 기존 도트를 겹쳐 그리지 않는다 (실패했을 때만 폴백 허용)
             if (!DP_HERO_READY) return !DP_HERO_FAILED;
             const idx = DP_HERO_FRAMES.indexOf(frame);
             if (idx < 0) return false;
-            const sx = (idx % DP_HERO_COLS) * DP_HERO_CELL_W;
-            const sy = Math.floor(idx / DP_HERO_COLS) * DP_HERO_CELL_H;
+            let sx = (idx % DP_HERO_COLS) * DP_HERO_CELL_W;
+            let sy = Math.floor(idx / DP_HERO_COLS) * DP_HERO_CELL_H;
+            let src = tintColor ? dpHeroTinted(tintColor) : DP_HERO_IMG;
+            if (statusVariant) {
+                const cell = dpHeroStatusCell(frame, statusVariant.mode, statusVariant.stage);
+                if (cell) { src = cell; sx = 0; sy = 0; }
+            }
             const w = h * DP_HERO_CELL_W / DP_HERO_CELL_H;
             c.save();
             c.translate(cx, cy);
             if (rot) c.rotate(rot);
             if (flip) c.scale(-1, 1);
             c.imageSmoothingEnabled = true;
-            c.drawImage(tintColor ? dpHeroTinted(tintColor) : DP_HERO_IMG, sx, sy, DP_HERO_CELL_W, DP_HERO_CELL_H, -w / 2, -h * 0.625, w, h);
+            c.drawImage(src, sx, sy, DP_HERO_CELL_W, DP_HERO_CELL_H, -w / 2, -h * 0.625, w, h);
             c.restore();
             return true;
         }
@@ -6241,10 +6340,45 @@
         }
 
         // v3.0.6 : 주인공(용병) 스프라이트는 MERC_PALETTE 색으로 그린다
-        function drawMercSprite(sprite, cx, cy, scale, flipX, flashWhite) {
+        const DP_HERO_STATUS_PALETTES = {};
+        function dpHeroStatusPalette(mode) {
+            if (DP_HERO_STATUS_PALETTES[mode]) return DP_HERO_STATUS_PALETTES[mode];
+            const out = {};
+            for (const ch in MERC_PALETTE) {
+                const hex = MERC_PALETTE[ch];
+                if (!hex || hex[0] !== '#' || hex.length < 7) { out[ch] = hex; continue; }
+                const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+                const lum = r * 0.299 + g * 0.587 + b * 0.114;
+                const lv = mode === 'stone'
+                    ? (lum < 28 ? 34 : lum < 62 ? 58 : lum < 105 ? 84 : lum < 150 ? 116 : lum < 198 ? 154 : 198)
+                    : (lum < 28 ? 42 : lum < 62 ? 76 : lum < 105 ? 116 : lum < 150 ? 158 : lum < 198 ? 202 : 238);
+                const rr = mode === 'stone' ? Math.round(lv * 0.86) : Math.round(lv * 0.62);
+                const gg = mode === 'stone' ? Math.round(lv * 0.95) : Math.min(255, Math.round(lv * 0.88 + 18));
+                const bb = mode === 'stone' ? Math.min(255, Math.round(lv * 1.10)) : Math.min(255, Math.round(lv * 1.04 + 28));
+                out[ch] = '#' + ((1 << 24) + (rr << 16) + (gg << 8) + bb).toString(16).slice(1);
+            }
+            DP_HERO_STATUS_PALETTES[mode] = out;
+            return out;
+        }
+        function drawMercSprite(sprite, cx, cy, scale, flipX, flashWhite, statusVariant) {
             const frame = DP_HERO_FRAME_OF.get(sprite);
-            if (frame) { dpHeroAtlasDraw(ctx, frame, cx, cy, scale * 16, flipX, 0, flashWhite ? '#ffffff' : null); return; }
-            drawPixelSprite(sprite, cx, cy, scale, flipX, flashWhite, MERC_PALETTE);
+            if (frame) { dpHeroAtlasDraw(ctx, frame, cx, cy, scale * 16, flipX, 0, flashWhite ? '#ffffff' : null, statusVariant); return; }
+            drawPixelSprite(sprite, cx, cy, scale, flipX, flashWhite, statusVariant ? dpHeroStatusPalette(statusVariant.mode) : MERC_PALETTE);
+            if (statusVariant && statusVariant.stage > 0 && sprite && sprite.length) {
+                // 아틀라스 폴백에서도 금은 스프라이트 픽셀 위에만 찍는다.
+                const rows = sprite.length, cols = sprite[0].length;
+                const baseX = cx - (cols * scale) / 2, baseY = cy - (rows * scale) / 2;
+                ctx.save();
+                ctx.fillStyle = statusVariant.mode === 'stone' ? '#0f172a' : '#e0f2fe';
+                const pts = [[0.58, 0.12], [0.50, 0.28], [0.60, 0.42], [0.48, 0.58], [0.62, 0.72], [0.52, 0.88]];
+                const n = Math.min(pts.length, 1 + statusVariant.stage);
+                for (let i = 0; i < n; i++) {
+                    const cc = Math.floor(pts[i][0] * cols), rr = Math.floor(pts[i][1] * rows);
+                    const ch = sprite[rr] && sprite[rr][flipX ? (cols - 1 - cc) : cc];
+                    if (spriteColor(ch, MERC_PALETTE)) ctx.fillRect(Math.round(baseX + cc * scale), Math.round(baseY + rr * scale), scale, scale);
+                }
+                ctx.restore();
+            }
         }
 
         // v1.9.2 : 스프라이트에 속성 색을 입히는 틴트 오버레이
@@ -10968,6 +11102,17 @@
             freezeWiggleAmp: 0,
             freezeWiggleOff: 0,
             freezeShakes: 0,
+            freezeDur: 0,
+            // LITE_BUILD 20261225.1 : 석화 상태(적용 함수는 재사용 가능하게 분리)
+            petrifyTimer: 0,
+            petrifyDur: 0,
+            petrifyWiggleDir: 0,
+            petrifyWiggleCd: 0,
+            petrifyWiggleAmp: 0,
+            petrifyWiggleOff: 0,
+            petrifyShakes: 0,
+            hardStatusSprite: null,
+            hardStatusFlip: false,
             comboBuffTimer: 0,
             comboAtkBonus: 0.25,
             justDodgeWindow: 0,
@@ -14193,7 +14338,7 @@
                 windDash: null, spinChannel: null, chargeX: null, baldoX: null, baldoZLock: 0, spinChainAtkTimer: 0, spinChainMoveTimer: 0,
                 // v3.6.0 : 판이 바뀌면 Z 홀드·연계 창·회전참도 깨끗이 초기화
                 holdZ: null, zLinkTimer: 0, zLinkTree: null, zLinkDash: null,
-                poisonTimer: 0, poisonTickTimer: 0, burnTimer: 0, burnTickTimer: 0, curseTimer: 0, snareTimer: 0, freezeTimer: 0, frostSlowTimer: 0, freezeImmuneT: 0, comboBuffTimer: 0,
+                poisonTimer: 0, poisonTickTimer: 0, burnTimer: 0, burnTickTimer: 0, curseTimer: 0, snareTimer: 0, freezeTimer: 0, freezeDur: 0, freezeWiggleDir: 0, freezeWiggleCd: 0, freezeWiggleAmp: 0, freezeWiggleOff: 0, freezeShakes: 0, petrifyTimer: 0, petrifyDur: 0, petrifyWiggleDir: 0, petrifyWiggleCd: 0, petrifyWiggleAmp: 0, petrifyWiggleOff: 0, petrifyShakes: 0, hardStatusSprite: null, hardStatusFlip: false, frostSlowTimer: 0, freezeImmuneT: 0, comboBuffTimer: 0,
                 justDodgeWindow: 0, justDodgeCd: 0, justDodgeBuffTimer: 0, justDodgeFlash: 0, justTimeSlowTimer: 0, lastDashStaminaCost: 20,
                 dpEmberCloakCd: 0, dpEmberTrail: null, dpJustChain: 0, dpJustChainTimer: 0, dpFullChargeTimer: 0, dpFullChargeBuffTimer: 0, poisonStacks: [], burnStacks: [],
                 windFeatherWindow: 0, windFeatherReady: false, arcaneCoreCd: 0, arcaneCoreArmed: true, doomplateUsed: false,
@@ -14546,6 +14691,7 @@
                 addFloatingText(player.x, player.y - 40, '물방울에 갇혔다! 흔들어서 터뜨려!', '#7dd3fc');
                 return;
             }
+            if ((player.petrifyTimer || 0) > 0) return; // LITE_BUILD 20261225.1 : 석화 중 회피 불가
             if (player.frozen) {
                 // v2.6.0 : 얼음에 갇힌 동안에는 회피로 빠져나갈 수 없다 — 흔들어서 깨야 한다
                 addFloatingText(player.x, player.y - 36, '얼음에 갇혔다! 좌우로 흔들어 탈출!', '#bae6fd');
@@ -14987,6 +15133,7 @@
 
         function performBasicAttack() {
             if (isPaused || player.attackCooldown > 0) return;
+            if ((player.petrifyTimer || 0) > 0) return; // LITE_BUILD 20261225.1 : 석화 중 평타 불가
             if (player.spinChannel) return;   // v3.4.7 : 회전참 중에는 평타를 섞지 않는다 (회전에 집중)
             if (player.bubbled) return;   // v2.8.0 : 물방울 속에서는 휘두를 수 없다
             // v3.6.7 : 평타 스태미나 소모 5 → 0 (스태미나 부족 체크·회복 대기 제거)
@@ -15838,6 +15985,7 @@
         // Z 누름 — 짧은 탭/긴 홀드를 여기서부터 추적한다
         function skillZPress() {
             if (isPaused) return;
+            if ((player.petrifyTimer || 0) > 0) return; // LITE_BUILD 20261225.1 : 석화 중 Z 불가
             if (player.bubbled) return;
             if (advRuleSkillSealed()) { advRuleSealNotice(); return; }   // v3.7.0 : 유형 봉인 룰 — 해당 유형 Z 차단
             // v3.6.0 (steering) : 입력 없이 남아 있던 홀드(창 전환·터치 취소 등)가 다음 Z 를 씹지 않게 먼저 정리한다
@@ -18684,6 +18832,7 @@
 
         // X 스킬 입력 — 연계형이면 흘드 채널링, 파괴형·마검형은 꾹 누르기(차지) 시작
         function skillXPress() {
+            if ((player.petrifyTimer || 0) > 0) return; // LITE_BUILD 20261225.1 : 석화 중 X 불가
             if (advRuleSkillSealed()) { advRuleSealNotice(); return; }   // v3.7.0 : 유형 봉인 룰 — 해당 유형 X 차단
             // v3.6.0 (steering) : 입력 없이 남아 있던 차지·회전이 다음 X 를 씹지 않게 먼저 정리한다
             if (player.chargeX && !isSpinHoldInputActive()) endXCharge('abort');
@@ -18699,6 +18848,7 @@
             const xOpts = opts || null;
             const fromCharge = !!(xOpts && xOpts.fromCharge);
             if (isPaused) return;
+            if ((player.petrifyTimer || 0) > 0) return; // LITE_BUILD 20261225.1 : 석화 중 스킬 불가
             if (player.bubbled) return;   // v2.8.0 : 물방울 속에서는 스킬도 나가지 않는다
             if (advRuleSkillSealed()) { advRuleSealNotice(); return; }   // v3.7.0 : 유형 봉인 룰 — 해당 유형 Z/X 차단
             // v3.4.7 : 연계형 X(회전참)는 '누르고 있는 동안' 지속되는 홀드 채널링 — 시작·지속·종료를 따로 맡긴다
@@ -25923,7 +26073,9 @@
                 player.kbVx = Math.cos(ang) * kbSpeed;
                 player.kbVy = Math.sin(ang) * kbSpeed;
             }
+            if ((player.petrifyTimer || 0) > 0) { player.kbVx = 0; player.kbVy = 0; }
             let staggerDur = Math.min(0.36, 0.14 + (strengthFactor - 0.75) * 0.12);
+            if ((player.petrifyTimer || 0) > 0) staggerDur = 0;
             if (hasEquip('plate_armor')) staggerDur *= 0.45; // 판금 갑옷 : 피격 경직 55% 단축
             if (spinLate) staggerDur = 0;                    // v3.4.7 : 회전 후반부는 경직 면역
             player.hitStaggerTimer = staggerDur;
@@ -25932,6 +26084,7 @@
             dpRecordLastHit(amount, player.hp, srcX, srcY, opts); // v3.6.3 : 실제 피해 확정 시점에만 마지막 일격 기록
             playerHits++;   // v3.6.8 (BUILD 20261220.3) : 실제 피격 횟수 누적 — 모험 일반 방 클리어 기록의 피격 수 기준
             player.hp = Math.max(0, player.hp - amount);
+            if ((player.petrifyTimer || 0) > 0 && player.hp > 0) breakPlayerPetrify('hit');
             if (amount > 0 && hasEquip('arcane_core') && (player.arcaneCoreCd || 0) <= 0) { player.arcaneCoreCd = 4.0; try { dpArcaneCoreBlast(); } catch (e) { dpWarn(e, 'arcane-core'); } }
             resetCombo(); // v2.1 : 피격되면 콤보 0
             player.invuln = 0.65 + (hasEquip('plate_armor') ? 0.25 : 0); // 판금 갑옷 : 피격 무적 +0.25초
@@ -25980,6 +26133,7 @@
             // v3.5.12 : 공포의 두개골 (A안) — 피격 시에만 20초 쿨 확정 발동, 반경 140px 일반 몹 밀쳐내며 2초 공포
             if (hasEquip('fear_skull')) { try { tryFearSkullOnHit(); } catch (e) { dpWarn(e, 'damagePlayer'); } }
 
+            if (player.hp <= 0) clearPlayerHardStatuses();
             if (player.hp <= 0 && (gameMode === 'horde' || gameMode === 'boss_rush' || gameMode === 'adventure') && hordeDeathTimer === null) {
                 // v3.4.7 : 사망 시 흘드 채널링·돌진 상태 정리
                 player.spinChannel = null;
@@ -29364,8 +29518,9 @@
             if ((player.reverseTimer || 0) > 0) { ix = -ix; iy = -iy; }
             // v3.3.18 : 빙결 중 좌우 흔들기 — 탈출 판정 (입력 기록 직후에 본다)
             try { updatePlayerFreezeWiggle(dt); } catch (e) { /* 빙결 탈출 오류가 루프를 멈추지 않게 */ }
-            // v3.3.16 : 빙결(freezeTimer)도 속박과 똑같이 이동을 막는다 — 다만 연출은 미라 붕대가 아닌 얼음 감옥
-            if ((player.heroFallT || 0) <= 0 && player.dashTimer <= 0 && (player.attackLockTimer || 0) <= 0 && (player.hitStaggerTimer || 0) <= 0 && (player.snareTimer || 0) <= 0 && (player.freezeTimer || 0) <= 0 && !player.frozen && !player.bubbled && mag > 0.14) {
+            try { updatePlayerPetrify(dt); } catch (e) { /* 석화 탈출 오류가 루프를 멈추지 않게 */ }
+            // 빙결·석화는 몸 자체가 굳어 이동을 막는다.
+            if ((player.heroFallT || 0) <= 0 && player.dashTimer <= 0 && (player.attackLockTimer || 0) <= 0 && (player.hitStaggerTimer || 0) <= 0 && (player.snareTimer || 0) <= 0 && (player.freezeTimer || 0) <= 0 && (player.petrifyTimer || 0) <= 0 && !player.frozen && !player.bubbled && mag > 0.14) {
                 // v3.5.1 : 데드존 0.05 → 0.14 (손가락만 스쳐도 방향이 튀지 않게). 속도는 기존처럼 100% 고정
                 ix /= mag;
                 iy /= mag;
@@ -38505,15 +38660,26 @@
 
                 // v3.0.6 : 공격 중에는 조준 방향 공격 포즈, 이동 중에는 2프레임 걷기
                 const mercLook = currentMercSprite();
-                const sprite = mercLook.sprite;
-                const flip = mercLook.flip;
+                const petrifiedNow = (player.petrifyTimer || 0) > 0;
+                const frozenNow = (player.freezeTimer || 0) > 0;
+                const hardStatusNow = petrifiedNow || frozenNow;
+                const sprite = hardStatusNow && player.hardStatusSprite ? player.hardStatusSprite : mercLook.sprite;
+                const flip = hardStatusNow && player.hardStatusSprite ? !!player.hardStatusFlip : mercLook.flip;
+                let heroStatusVariant = null;
+                if (petrifiedNow) {
+                    const timeStage = Math.floor((1 - Math.max(0, Math.min(1, player.petrifyTimer / (player.petrifyDur || PETRIFY_BASE_TIME)))) * 3);
+                    heroStatusVariant = { mode: 'stone', stage: Math.max(player.petrifyShakes || 0, timeStage) };
+                } else if (frozenNow) {
+                    const timeStage = Math.floor((1 - Math.max(0, Math.min(1, player.freezeTimer / (player.freezeDur || FREEZE_BASE_TIME)))) * 4);
+                    heroStatusVariant = { mode: 'ice', stage: Math.max(player.freezeShakes || 0, timeStage) };
+                }
 
-                const bob = player.dir !== 'idle' ? Math.sin(player.walkFrame) * 2 : 0;
+                const bob = (!hardStatusNow && player.dir !== 'idle') ? Math.sin(player.walkFrame) * 2 : 0;
                 const hitShakeX = (player.hitStaggerTimer || 0) > 0
                     ? Math.sin(performance.now() * 0.09) * 3.5
                     : 0;
-                // v3.3.18 : 빙결 중 좌우로 흔들면 몸과 얼음 감옥이 같이 ±3px 떨린다
-                const bodyShakeX = hitShakeX + (player.freezeWiggleOff || 0);
+                // LITE_BUILD 20261225.1 : 석화·빙결 중 흔들면 굳은 몸 자체가 작게 떨린다.
+                const bodyShakeX = hitShakeX + (player.freezeWiggleOff || 0) + (player.petrifyWiggleOff || 0);
                 const isInvulnShimmer = player.invuln > 0;
                 if (isInvulnShimmer) {
                     const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.035);
@@ -38535,10 +38701,10 @@
                 }
                 // v3.6.10 : 칭호 오오라 — 은발용병 스프라이트보다 먼저(등 뒤) 그린다
                 try { drawMercTitleAura(player.x + bodyShakeX, player.y + bob); } catch (e) { console.error('title-aura:', e); }
-                drawMercSprite(sprite, player.x + bodyShakeX, player.y + bob, 3, flip, isInvulnShimmer && Math.floor(performance.now() / 65) % 2 === 0);
+                drawMercSprite(sprite, player.x + bodyShakeX, player.y + bob, 3, flip, !heroStatusVariant && isInvulnShimmer && Math.floor(performance.now() / 65) % 2 === 0, heroStatusVariant);
                 // v3.6.0 (3차) : Z→X 연계 준비 창 — 캐릭터 실루엣이 스킬형 색으로 반짝인다
                 const zlinkReadyFx = getZLinkReadyFx();
-                if (zlinkReadyFx) drawZLinkReadyTint(zlinkReadyFx, sprite, player.x + bodyShakeX, player.y + bob, 3, flip);
+                if (zlinkReadyFx && !heroStatusVariant) drawZLinkReadyTint(zlinkReadyFx, sprite, player.x + bodyShakeX, player.y + bob, 3, flip);
 
                 // 주인공 도트 교체: 기존 칼 오버레이 제거 (시트 안 칼만 사용)
             }
@@ -39427,103 +39593,36 @@
                 ctx.restore();
             }
 
-            // v3.3.16 : 빙결 — 미라 붕대 대신 반투명 푸른 얼음 결정 감옥으로 플레이어를 감싼다
-            if ((player.freezeTimer || 0) > 0) {
-                const ft = performance.now() * 0.001;
-                // v3.3.18 : 흔들 때 감옥도 몸과 함께 떨린다
-                const px = Math.floor(player.x + (player.freezeWiggleOff || 0)), py = Math.floor(player.y);
+            // LITE_BUILD 20261225.1 : 빙결·석화는 몸 자체가 굳는다. 여기서는 발밑 빛과 최소 힌트만 남긴다.
+            if ((player.freezeTimer || 0) > 0 || (player.petrifyTimer || 0) > 0) {
+                const isStone = (player.petrifyTimer || 0) > 0;
+                const px = Math.floor(player.x + (player.freezeWiggleOff || 0) + (player.petrifyWiggleOff || 0)), py = Math.floor(player.y);
                 ctx.save();
-                // 발밑 푸른 빙판 빛
-                const fg = ctx.createRadialGradient(px, py + 8, 4, px, py + 8, 42);
-                fg.addColorStop(0, 'rgba(125,211,252,0.34)');
-                fg.addColorStop(1, 'rgba(56,189,248,0)');
+                const fg = ctx.createRadialGradient(px, py + 10, 3, px, py + 10, 38);
+                fg.addColorStop(0, isStone ? 'rgba(148,163,184,0.28)' : 'rgba(125,211,252,0.30)');
+                fg.addColorStop(1, isStone ? 'rgba(100,116,139,0)' : 'rgba(56,189,248,0)');
                 ctx.fillStyle = fg;
-                ctx.beginPath(); ctx.arc(px, py + 8, 42, 0, Math.PI * 2); ctx.fill();
-
-                // 1) 얼음 덩어리 바탕 — 감옥처럼 큼지막한 반투명 블록 (안의 캐릭터가 비쳐 보인다)
-                ctx.globalAlpha = 0.26;
-                ctx.fillStyle = '#38bdf8';
-                ctx.fillRect(px - 18, py - 40, 36, 54);
-                ctx.globalAlpha = 0.20;
-                ctx.fillStyle = '#e0f2fe';
-                ctx.fillRect(px - 14, py - 36, 28, 20);
-
-                // 2) 기둥 · 뚜껑 — 각진 픽셀 결정 (바깥 테두리)
-                ctx.globalAlpha = 0.62;
-                ctx.fillStyle = '#7dd3fc';
-                ctx.fillRect(px - 20, py - 34, 4, 44);
-                ctx.fillRect(px + 16, py - 34, 4, 44);
-                ctx.globalAlpha = 0.72;
-                ctx.fillStyle = '#e0f2fe';
-                ctx.fillRect(px - 20, py - 40, 40, 6);            // 뚜껑
-                ctx.fillRect(px - 20, py - 40, 6, 10);
-                ctx.fillRect(px + 14, py - 40, 6, 10);
-                ctx.globalAlpha = 0.55;
-                ctx.fillStyle = '#38bdf8';
-                ctx.fillRect(px - 20, py + 6, 40, 6);            // 바닥 두꺼운 얼음
-                ctx.fillRect(px - 24, py - 26, 4, 16);
-                ctx.fillRect(px + 20, py - 26, 4, 16);
-
-                // 3) 모서리 결정 촉 — 네 귀퉁이에 각진 조각을 덧대 사각 틀이 아닌 얼음 덩어리로 읽히게
-                ctx.globalAlpha = 0.66;
-                ctx.fillStyle = '#e0f2fe';
-                ctx.fillRect(px - 24, py - 42, 4, 4);
-                ctx.fillRect(px - 26, py - 38, 4, 6);
-                ctx.fillRect(px + 20, py - 42, 4, 4);
-                ctx.fillRect(px + 22, py - 38, 4, 6);
-                ctx.globalAlpha = 0.56;
-                ctx.fillStyle = '#7dd3fc';
-                ctx.fillRect(px - 26, py + 10, 4, 6);
-                ctx.fillRect(px - 22, py + 14, 4, 4);
-                ctx.fillRect(px + 22, py + 10, 4, 6);
-                ctx.fillRect(px + 18, py + 14, 4, 4);
-                // 위쪽으로 솟은 결정 기둥
-                ctx.globalAlpha = 0.5;
-                ctx.fillStyle = '#bae6fd';
-                ctx.fillRect(px - 8, py - 48, 4, 8);
-                ctx.fillRect(px + 4, py - 46, 3, 6);
-
-                // 4) 결정면 하이라이트 (각진 면)
-                ctx.globalAlpha = 0.35;
-                ctx.fillStyle = '#e0f2fe';
-                ctx.fillRect(px - 16, py - 30, 8, 4);
-                ctx.fillRect(px - 8, py - 26, 4, 10);
-                ctx.fillRect(px + 6, py - 20, 8, 4);
-                ctx.fillRect(px - 14, py - 8, 6, 10);
-                ctx.fillRect(px + 2, py - 2, 10, 4);
-
-                // 5-1) 금 간 틈 — 흔들거나 시간이 지날수록 얼음에 금이 늘어난다
-                const crackTotal = Math.max(0, Math.min(1, 1 - (player.freezeTimer || 0) / (player.freezeDur || FREEZE_BASE_TIME)));
-                const crackN = Math.min(4, 1 + Math.floor(crackTotal * 4.2));
-                ctx.globalAlpha = 0.62;
-                ctx.fillStyle = '#ffffff';
-                for (let c = 0; c < crackN; c++) {
-                    const cx0 = [-16, 10, -6, 12][c], cy0 = [-34, -30, -18, -8][c];
-                    for (let seg = 0; seg < 4; seg++) {
-                        ctx.fillRect(px + cx0 + (c % 2 ? seg * 3 : -seg * 3), py + cy0 + seg * 4, 4, 4);
-                    }
-                }
-                // 5) 반짝이는 픽셀
-                const sparkPos = [[-17, -34], [11, -28], [19, -10], [-9, 4], [2, -44], [-23, -18], [13, 2]];
-                for (let s = 0; s < sparkPos.length; s++) {
-                    const a = 0.25 + 0.75 * Math.abs(Math.sin(ft * 2.6 + s * 1.7));
-                    ctx.globalAlpha = a;
-                    ctx.fillStyle = s % 3 === 0 ? '#ffffff' : '#bae6fd';
-                    ctx.fillRect(px + sparkPos[s][0], py + sparkPos[s][1], 4, 4);
+                ctx.beginPath(); ctx.arc(px, py + 10, 38, 0, Math.PI * 2); ctx.fill();
+                const sparkPos = [[-17, -34], [15, -28], [19, -8], [-14, 2], [7, -42]];
+                const ft = performance.now() * 0.001;
+                for (let i = 0; i < sparkPos.length; i++) {
+                    ctx.globalAlpha = 0.25 + 0.55 * Math.abs(Math.sin(ft * 2.4 + i * 1.7));
+                    ctx.fillStyle = isStone ? '#cbd5e1' : (i % 2 ? '#bae6fd' : '#ffffff');
+                    ctx.fillRect(px + sparkPos[i][0], py + sparkPos[i][1], 3, 3);
                 }
                 ctx.globalAlpha = 1;
                 ctx.restore();
-                // v3.3.18 : 어떻게 빠져나오는지 바로 보이게 좌우 화살표 힌트 (감옥 위쪽에서 깜박)
                 ctx.save();
                 ctx.textAlign = 'center';
                 ctx.font = 'bold 12px "Noto Sans KR", sans-serif';
-                const hA = 0.45 + 0.55 * Math.abs(Math.sin(performance.now() * 0.006));
+                const hA = 0.5 + 0.5 * Math.abs(Math.sin(performance.now() * 0.006));
                 ctx.globalAlpha = hA;
-                const hintY = Math.floor(player.y + 44);
+                const hintY = Math.floor(player.y + 60); // Lite: HP 바 아래로 내려 가려지지 않게
+                const hint = isStone ? `◀ 흔들기 ${player.petrifyShakes || 0}/6 ▶` : '◀ 흔들기 ▶';
                 ctx.fillStyle = '#0b111b';
-                ctx.fillText('◀ 좌우로 흔들어 탈출 ▶', px + 1, hintY + 1);
-                ctx.fillStyle = '#bae6fd';
-                ctx.fillText('◀ 좌우로 흔들어 탈출 ▶', px, hintY);
+                ctx.fillText(hint, px + 1, hintY + 1);
+                ctx.fillStyle = isStone ? '#e2e8f0' : '#bae6fd';
+                ctx.fillText(hint, px, hintY);
                 ctx.globalAlpha = 1;
                 ctx.restore();
             }
@@ -40048,6 +40147,7 @@
             if ((player.frostSlowTimer || 0) > 0) statuses.push(`서리 ${player.frostSlowTimer.toFixed(1)}s`);
             if ((player.snareTimer || 0) > 0) statuses.push(`속박 ${player.snareTimer.toFixed(1)}s`);
             if ((player.freezeTimer || 0) > 0) statuses.push(`빙결 ${player.freezeTimer.toFixed(1)}s`);
+            if ((player.petrifyTimer || 0) > 0) statuses.push(`석화 ${player.petrifyShakes || 0}/6`);
             if ((player.comboBuffTimer || 0) > 0) statuses.push(`공격+25% ${player.comboBuffTimer.toFixed(1)}s`);
             if ((player.justDodgeBuffTimer || 0) > 0) statuses.push(`저스트+25% ${player.justDodgeBuffTimer.toFixed(1)}s`);
             if (player.dpBloodPact) statuses.push('피의 계약 공격력+30% HP-3%/초');   // v3.5.11 : 공증 표시도 상태이상과 같은 자리·형식
@@ -40109,6 +40209,7 @@
             if ((player.frostSlowTimer || 0) > 0) statuses.push(`서리 ${player.frostSlowTimer.toFixed(1)}s`);
             if ((player.snareTimer || 0) > 0) statuses.push(`속박 ${player.snareTimer.toFixed(1)}s`);
             if ((player.freezeTimer || 0) > 0) statuses.push(`빙결 ${player.freezeTimer.toFixed(1)}s`);
+            if ((player.petrifyTimer || 0) > 0) statuses.push(`석화 ${player.petrifyShakes || 0}/6`);
             if ((player.comboBuffTimer || 0) > 0) statuses.push(`공격+25% ${player.comboBuffTimer.toFixed(1)}s`);
             if ((player.justDodgeBuffTimer || 0) > 0) statuses.push(`저스트+25% ${player.justDodgeBuffTimer.toFixed(1)}s`);
             if (player.dpBloodPact) statuses.push('피의 계약 공격력+30% HP-3%/초');   // v3.5.11 : 공증 표시도 상태이상과 같은 자리·형식
@@ -40532,12 +40633,144 @@
         const FREEZE_WIGGLE_MIN_X = 0.35;     // 이보다 약한 좌우 입력은 흔들기로 치지 않는다
         const FREEZE_WIGGLE_MIN_GAP = 0.08;   // 연타·입력 노이즈 방지 쿨다운(초)
         let lastPlayerFreezeSfxAt = -1e9;
+        // LITE_BUILD 20261225.1 : 석화·빙결 공통 — 굳은 자세를 고정하고, 해제 때 몸에서 조각이 튄다.
+        const PETRIFY_BASE_TIME = 2.2;
+        const PETRIFY_SHAKES_TO_BREAK = 6;
+        const PETRIFY_WIGGLE_MIN_X = 0.35;
+        const PETRIFY_WIGGLE_MIN_GAP = 0.08;
+        function dpCaptureHardStatusPose() {
+            if (player.hardStatusSprite) return;
+            try {
+                const look = currentMercSprite();
+                player.hardStatusSprite = look.sprite;
+                player.hardStatusFlip = !!look.flip;
+            } catch (e) { player.hardStatusSprite = null; player.hardStatusFlip = false; }
+        }
+        function dpClearHardStatusPoseIfFree() {
+            if ((player.petrifyTimer || 0) <= 0 && (player.freezeTimer || 0) <= 0) {
+                player.hardStatusSprite = null;
+                player.hardStatusFlip = false;
+            }
+        }
+        function dpSpawnHardStatusShards(mode, count) {
+            const colors = mode === 'stone' ? ['#cbd5e1', '#94a3b8', '#64748b', '#475569'] : ['#e0f2fe', '#bae6fd', '#7dd3fc'];
+            for (let i = 0; i < count; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const sp = 55 + Math.random() * 185;
+                particles.push({
+                    x: player.x + (Math.random() - 0.5) * 26,
+                    y: player.y - 18 + (Math.random() - 0.5) * 36,
+                    vx: Math.cos(a) * sp,
+                    vy: Math.sin(a) * sp - 75,
+                    size: Math.random() < 0.4 ? 5 : 3,
+                    color: colors[i % colors.length],
+                    life: 0.36 + Math.random() * 0.26,
+                    maxLife: 0.62,
+                    isPixelShard: true,
+                    gravity: 340,
+                    groundY: player.y + 17 + Math.random() * 9,
+                    bouncesLeft: 1,
+                    restitution: 0.42
+                });
+            }
+        }
+        function applyPlayerPetrify(sec) {
+            if (player.hp <= 0) return false;
+            const dur = Math.max(0.1, sec == null ? PETRIFY_BASE_TIME : sec);
+            const wasPetrified = (player.petrifyTimer || 0) > 0;
+            dpCaptureHardStatusPose();
+            player.petrifyTimer = Math.max(player.petrifyTimer || 0, dur);
+            player.petrifyDur = Math.max(dur, player.petrifyTimer);
+            if (!wasPetrified) {
+                player.petrifyWiggleDir = 0;
+                player.petrifyWiggleCd = 0;
+                player.petrifyWiggleAmp = 0;
+                player.petrifyWiggleOff = 0;
+                player.petrifyShakes = 0;
+                // 굳는 순간 진행 중 행동을 끊어 돌 statue가 미끄러지거나 휘두르지 않게 한다.
+                player.dashTimer = 0; player.dashVx = 0; player.dashVy = 0;
+                player.attackTimer = 0; player.heroSwingTimer = 0;
+                player.kbVx = 0; player.kbVy = 0;
+                try { if (player.spinChannel) endSpinChannel('release'); } catch (e) { dpWarn(e, 'applyPlayerPetrify'); }
+                try { if (player.windDash) endWindDash(); } catch (e) { dpWarn(e, 'applyPlayerPetrify'); }
+                try { if (player.holdZ) cancelZHold(); } catch (e) { dpWarn(e, 'applyPlayerPetrify'); }
+                try { if (player.chargeX) endXCharge('abort'); } catch (e) { dpWarn(e, 'applyPlayerPetrify'); }
+                try { if (player.baldoX) baldoResetFx(); } catch (e) { dpWarn(e, 'applyPlayerPetrify'); }
+                addFloatingText(player.x, player.y - 52, '석화!', '#cbd5e1', 15);
+                dpSpawnHardStatusShards('stone', 14);
+                spawnParticles(player.x, player.y - 18, '#94a3b8', 16, 150);
+                screenShake = Math.max(screenShake, 5);
+                try { playSound('heavy'); } catch (e) { dpWarn(e, 'applyPlayerPetrify'); }
+            }
+            updateHUD();
+            return true;
+        }
+        function breakPlayerPetrify(reason, force) {
+            if (!force && (player.petrifyTimer || 0) <= 0 && !player.petrifyShakes) return false;
+            player.petrifyTimer = 0;
+            player.petrifyDur = 0;
+            player.petrifyWiggleDir = 0;
+            player.petrifyWiggleCd = 0;
+            player.petrifyShakes = 0;
+            player.petrifyWiggleAmp = 1;
+            dpClearHardStatusPoseIfFree();
+            if (player.hp > 0) {
+                addFloatingText(player.x, player.y - 52, '석화 해제!', '#e2e8f0', 14);
+                dpSpawnHardStatusShards('stone', 26);
+                spawnParticles(player.x, player.y - 16, '#cbd5e1', 14, 155);
+                shockwaves.push({ x: player.x, y: player.y - 8, r: 6, maxR: 72, color: '#94a3b8', life: 0.26, maxLife: 0.26 });
+                screenShake = Math.max(screenShake, 6);
+                try { playSound('iceBreak'); } catch (e) { dpWarn(e, 'breakPlayerPetrify'); }
+            }
+            updateHUD();
+            return true;
+        }
+        function updatePlayerPetrify(dt) {
+            if ((player.petrifyWiggleAmp || 0) > 0) {
+                player.petrifyWiggleAmp = Math.max(0, player.petrifyWiggleAmp - dt * 7);
+                player.petrifyWiggleOff = Math.sin(performance.now() * 0.075) * 3 * player.petrifyWiggleAmp;
+            } else if (player.petrifyWiggleOff) player.petrifyWiggleOff = 0;
+            if ((player.petrifyWiggleCd || 0) > 0) player.petrifyWiggleCd = Math.max(0, player.petrifyWiggleCd - dt);
+            if ((player.petrifyTimer || 0) <= 0) { player.petrifyWiggleDir = 0; return; }
+            if (player.hp <= 0) { clearPlayerHardStatuses(); return; }
+            player.petrifyTimer = Math.max(0, player.petrifyTimer - dt);
+            if (player.petrifyTimer <= 0) { breakPlayerPetrify('time', true); return; }
+            // moveInputX는 키보드 A/D·←/→, 터치 조이스틱, 패드 왼쪽 스틱/D-pad가 모두 모이는 값이다.
+            const inx = player.moveInputX || 0;
+            if (Math.abs(inx) < PETRIFY_WIGGLE_MIN_X) return;
+            const dir = inx > 0 ? 1 : -1;
+            if (dir === player.petrifyWiggleDir) return; // 한쪽을 계속 미는 입력은 흔들기가 아니다.
+            if ((player.petrifyWiggleCd || 0) > 0) return;
+            player.petrifyWiggleDir = dir;
+            player.petrifyWiggleCd = PETRIFY_WIGGLE_MIN_GAP;
+            player.petrifyShakes = (player.petrifyShakes || 0) + 1;
+            player.petrifyWiggleAmp = 1;
+            dpSpawnHardStatusShards('stone', 5);
+            try { playSound('iceBreak'); } catch (e) { dpWarn(e, 'updatePlayerPetrify'); }
+            updateHUD();
+            if (player.petrifyShakes >= PETRIFY_SHAKES_TO_BREAK) breakPlayerPetrify('shake');
+        }
+        function clearPlayerHardStatuses() {
+            player.petrifyTimer = 0; player.petrifyDur = 0;
+            player.petrifyWiggleDir = 0; player.petrifyWiggleCd = 0;
+            player.petrifyWiggleAmp = 0; player.petrifyWiggleOff = 0; player.petrifyShakes = 0;
+            player.freezeTimer = 0; player.freezeDur = 0;
+            player.freezeWiggleDir = 0; player.freezeWiggleCd = 0;
+            player.freezeWiggleAmp = 0; player.freezeWiggleOff = 0; player.freezeShakes = 0;
+            player.hardStatusSprite = null; player.hardStatusFlip = false;
+        }
+
+        // LITE_BUILD 20261225.1 : 미래 보스가 재사용할 수 있게 석화 적용/해제를 전역으로 노출한다.
+        window.applyPlayerPetrify = applyPlayerPetrify;
+        window.breakPlayerPetrify = breakPlayerPetrify;
+        window.clearPlayerHardStatuses = clearPlayerHardStatuses;
         function applyPlayerFreeze() {
             if ((player.freezeImmuneT || 0) > 0) {
                 // 면역 중 : 얼지 않고 서리 감속만
                 player.frostSlowTimer = Math.max(player.frostSlowTimer || 0, 1.3 * (hasEquip('frost_armor') ? FREEZE_ARMOR_MULT : 1));
                 return false;
             }
+            dpCaptureHardStatusPose();
             const freezeDur = FREEZE_BASE_TIME * (hasEquip('frost_armor') ? FREEZE_ARMOR_FREEZE_MULT : 1);
             player.freezeTimer = Math.max(player.freezeTimer || 0, freezeDur);
             player.freezeDur = Math.max(freezeDur, player.freezeTimer);   // v3.3.19 : 금 가는 연출 기준
@@ -40579,12 +40812,18 @@
             return true;
         }
 
-        // v3.3.18 : 빙결 탈출 — 얼음 감옥이 깨지며 조각이 사방으로 터진다
-        function breakPlayerFreeze() {
+        // LITE_BUILD 20261225.1 : 빙결 탈출 — 굳은 몸의 얼음이 깨지며 조각이 사방으로 터진다
+        function breakPlayerFreeze(silent, force) {
+            const wasFrozen = !!force || (player.freezeTimer || 0) > 0 || (player.freezeShakes || 0) > 0;
             player.freezeTimer = 0;
+            player.freezeDur = 0;
             player.freezeWiggleDir = 0;
+            player.freezeWiggleCd = 0;
             player.freezeShakes = 0;
-            player.freezeWiggleAmp = 1;
+            player.freezeWiggleAmp = silent ? 0 : 1;
+            if (silent) player.freezeWiggleOff = 0;
+            dpClearHardStatusPoseIfFree();
+            if (silent || !wasFrozen || player.hp <= 0) { updateHUD(); return; }
             addFloatingText(player.x, player.y - 50, '얼음 탈출!', '#e0f2fe');
             for (let i = 0; i < 22; i++) {
                 const a = Math.random() * Math.PI * 2;
@@ -40622,7 +40861,11 @@
                 player.freezeWiggleOff = 0;
             }
             if ((player.freezeWiggleCd || 0) > 0) player.freezeWiggleCd = Math.max(0, player.freezeWiggleCd - dt);
-            if ((player.freezeTimer || 0) <= 0) { player.freezeWiggleDir = 0; return; }
+            if ((player.freezeTimer || 0) <= 0) {
+                player.freezeWiggleDir = 0;
+                if ((player.freezeDur || 0) > 0) breakPlayerFreeze(false, true);
+                return;
+            }
             const inx = player.moveInputX || 0;
             if (Math.abs(inx) < FREEZE_WIGGLE_MIN_X) return;
             const dir = inx > 0 ? 1 : -1;
@@ -48135,7 +48378,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   'use strict';
 
   var LITE_VERSION = 'v0.2.1';   // BUILD 20261224.21 : 히드라 독 너프 버전업
-  var LITE_BUILD = '20261224.30';
+  var LITE_BUILD = '20261225.1';
   var COMBO_WINDOW_MS_CFG = 2000; // BUILD 20261224.2: 3.0s → 2.0s combo window
   var LITE_BADGE = 'LITE ' + LITE_VERSION + ' · BUILD ' + LITE_BUILD;
   var FULL_GAME_URL = 'https://rarics-cloud.github.io/DungeonParticle/';
@@ -49337,6 +49580,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   }
   function liteAutoAttack() {
     if (!player || player.hp <= 0) return;
+    if ((player.petrifyTimer || 0) > 0) return; // LITE_BUILD 20261225.1 : 석화 중 자동평타 불가
     if (player.attackCooldown > 0) return;
     if (player.spinChannel || player.chargeX || player.holdZ || player.baldoX) return;
     if (player.attackLockTimer > 0) return;
@@ -49446,6 +49690,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   }
   function liteSkillDown(key) {
     if (!liteInRunSafe() || isPaused) return;
+    if (player && (player.petrifyTimer || 0) > 0) { liteDenied(key); return; } // 석화 중 Z/X 불가·쿨 미소모
     var now = nowMs();
     if (key === 'x') {
       if (LT.stage === 'spin') return;
@@ -49472,6 +49717,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   /* ---------------------------------------------------------------- one-hand pointer input (drag = move, flick = native dash) */
   function liteFlickDash(dx, dy) {
     if (!liteInRunSafe() || isPaused) return;
+    if (player && (player.petrifyTimer || 0) > 0) return; // 석화 중 플릭 회피 불가
     var m = Math.hypot(dx, dy);
     if (m < 0.01) { dx = 0; dy = 1; m = 1; }
     dx /= m; dy /= m;
