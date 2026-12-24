@@ -3083,6 +3083,32 @@
         </div>
     </div>
 
+    <!-- BUILD 20261224.16 : Lite 저장 키 분리 — 본편과 같은 출처라 localStorage를 공유하던 문제 수정.
+         기존 Lite 진행도(장비 해금·로드아웃·설정·칭호·적 도감·최고기록)가 사라지지 않도록,
+         Lite 전용 키가 비어 있을 때만 옛 공유 키 값을 1회 복사한다. 본편 키는 읽기만 하고 절대 쓰지 않는다.
+         모험 세이브(dungeon_particle_adventure_v1)는 본편 진행도라 복사하지 않는다. -->
+    <script>
+        (function () {
+            try {
+                var pairs = [
+                    ['dungeon_particle_equipment_codex_v1', 'dp_lite_equipment_codex_v1'],
+                    ['dungeon_particle_loadout_v1', 'dp_lite_loadout_v1'],
+                    ['mercenary_settings_v1', 'dp_lite_settings_v1'],
+                    ['dungeon_particle_titles_v1', 'dp_lite_titles_v1'],
+                    ['dungeon_particle_enemy_codex_v1', 'dp_lite_enemy_codex_v1'],
+                    ['dungeon_particle_highscores_v1', 'dp_lite_highscores_v1'],
+                    ['mercenary_horde_best_v1', 'dp_lite_horde_best_v1']
+                ];
+                pairs.forEach(function (pr) {
+                    if (localStorage.getItem(pr[1]) == null) {
+                        var v = localStorage.getItem(pr[0]);
+                        if (v != null) localStorage.setItem(pr[1], v);
+                    }
+                });
+            } catch (e) { /* 저장소 접근 불가 환경에서는 이전 없이 새 키로 시작 */ }
+        })();
+    </script>
+
     <!-- [구역 경계] JavaScript 본체 시작: 아래 0~12번 구역 -->
     <script>
         // v2.2.0 : 권한 정책으로 getGamepads 가 예외를 던지는 환경(미리보기 등)에서도 게임이 멈추지 않도록 보호
@@ -3103,11 +3129,11 @@
         const GAME_BUILD_NUMBER = '20261224.2';
         const GAME_BUILD_LABEL = GAME_BUILD_VERSION + ' · BUILD ' + GAME_BUILD_NUMBER;
 
-        // v3.7.2 : 핵심 경로 빈 catch 공용 경고 — 개발 플래그(window.DP_DEBUG 또는 localStorage 'dp_debug')가
+        // v3.7.2 : 핵심 경로 빈 catch 공용 경고 — 개발 플래그(window.DP_DEBUG 또는 localStorage 'dp_lite_debug')가
         //   켜졌을 때만 console.warn 한다. 기본 꺼짐이라 평소 동작·성능에 영향이 없다.
         function dpWarn(e, where) {
             try {
-                if (window.DP_DEBUG || (window.localStorage && localStorage.getItem('dp_debug'))) console.warn('[dp]', where || '', e);
+                if (window.DP_DEBUG || (window.localStorage && localStorage.getItem('dp_lite_debug'))) console.warn('[dp]', where || '', e);
             } catch (_) { /* 무시 — 로그 실패가 게임을 막지 않게 */ }
         }
 
@@ -10370,8 +10396,8 @@
         const EQUIP_DEF_MAP = {};
         EQUIPMENT_DEFS.forEach(d => { EQUIP_DEF_MAP[d.key] = d; });
         const BASE_EQUIP_KEYS = ['basic_sword', 'leather_armor'];
-        const CODEX_STORAGE_KEY = 'dungeon_particle_equipment_codex_v1';
-        const LOADOUT_STORAGE_KEY = 'dungeon_particle_loadout_v1';
+        const CODEX_STORAGE_KEY = 'dp_lite_equipment_codex_v1'; // BUILD 20261224.16 : 본편과 저장 키 분리
+        const LOADOUT_STORAGE_KEY = 'dp_lite_loadout_v1'; // BUILD 20261224.16 : 본편과 저장 키 분리
 
         function loadUnlockedEquipKeys() {
             const set = new Set(BASE_EQUIP_KEYS);
@@ -11065,6 +11091,7 @@
         };
         // v1.8 : 메뉴 호출 기본값을 START(게임패드 버튼 9)로 통일하고, 소모품 1/2(L2/R2)을 추가
         let keyBinds = { ...DEFAULT_KEY_BINDS };
+        const DEFAULT_GP_BINDS = {}; // BUILD 20261224.16 : Lite는 패드 바인딩 UI가 없음 — 옛 설정 로딩이 끊기지 않게 빈 기본값
  // 'move' | 'shortcut'
         // v3.3.5 : 편의 설정 — 조준 보정(스마트 에임) · 자동 스텟 분배 프리셋
         let autoAimEnabled = true;   // 기본 ON
@@ -11079,7 +11106,7 @@
         let vibrationEnabled = true;
         let enemyAlertEnabled = true;   // 잔몹(3기 이하) 적 알림 ON/OFF
         let floatingTextEnabled = true; // 머리 위 문구(YOU DIED·LEVEL UP! 등) ON/OFF
-        const SETTINGS_STORAGE_KEY = 'mercenary_settings_v1';
+        const SETTINGS_STORAGE_KEY = 'dp_lite_settings_v1'; // BUILD 20261224.16 : 본편과 저장 키 분리
 
         function loadUserSettings() {
             try {
@@ -11109,16 +11136,13 @@
                     if (saved.viewZoomMode === 'auto' || saved.viewZoomMode === 'normal' || saved.viewZoomMode === 'wide' || saved.viewZoomMode === 'ultrawide') {
                         viewZoomMode = saved.viewZoomMode;
                     }
-                    if (saved.bossRushDifficulty && BOSS_RUSH_DIFFICULTIES[saved.bossRushDifficulty]) {
-                        bossRushDifficulty = saved.bossRushDifficulty;
-                    }
-                    // v3.3.0 : 호드 맵 테마 기억
-                    if (saved.hordeTheme && HORDE_THEMES.some(t => t.id === saved.hordeTheme)) {
-                        hordeTheme = saved.hordeTheme;
-                    }
+                    // BUILD 20261224.16 : Lite 보스러시는 NORMAL 고정 — 옛 설정의 난이도 값은 받지 않는다
+                    bossRushDifficulty = 'normal';
+                    // BUILD 20261224.16 : 호드 테마는 Lite에서 삭제됨 — 옛 설정에 hordeTheme가 있어도 무시한다.
+                    //   (삭제된 HORDE_THEMES를 참조하면 여기서 예외가 나 뒤 설정이 전부 기본값으로 남았다)
                     // v3.3.5 : 조준 보정 · 자동 스텟 분배 설정
                     if (typeof saved.autoAim === 'boolean') autoAimEnabled = saved.autoAim;
-                    if (typeof saved.statAutoMode === 'string' && STAT_AUTO_PRESETS.some(p => p.id === saved.statAutoMode)) statAutoMode = saved.statAutoMode;
+                    // BUILD 20261224.16 : 자동 스텟 분배는 Lite에서 삭제됨 — 옛 설정값 무시 (삭제된 STAT_AUTO_PRESETS 참조 제거)
                     // v3.3.7 : 가상 조이스틱 모드 · 자동 물약
                     if (saved.joystickMode === 'dynamic' || saved.joystickMode === 'fixed') joystickMode = saved.joystickMode;
                     if (typeof saved.autoPotion === 'boolean') autoPotionEnabled = saved.autoPotion;
@@ -11126,8 +11150,7 @@
                     if (typeof saved.vibrationEnabled === 'boolean') vibrationEnabled = saved.vibrationEnabled;
                     if (typeof saved.enemyAlertEnabled === 'boolean') enemyAlertEnabled = saved.enemyAlertEnabled;
                     if (typeof saved.floatingTextEnabled === 'boolean') floatingTextEnabled = saved.floatingTextEnabled;
-                    // v3.5.2 : 터치패드 크기 (1.0 / 1.25 / 1.5 만 허용)
-                    if (typeof saved.touchpadSize === 'number' && TOUCHPAD_SIZE_PRESETS.some(p => Math.abs(p.value - saved.touchpadSize) < 0.001)) touchpadSize = saved.touchpadSize;
+                    // BUILD 20261224.16 : 터치패드 크기는 Lite에서 삭제됨 — 옛 설정값 무시 (삭제된 TOUCHPAD_SIZE_PRESETS 참조 제거)
                 }
             } catch (e) { dpWarn(e, 'loadUserSettings'); }
         }
@@ -11141,15 +11164,12 @@
                     soundEnabled,
                     viewZoomMode,
                     bossRushDifficulty,
-                    hordeTheme,
                     autoAim: autoAimEnabled,
-                    statAutoMode: statAutoMode,
                     joystickMode: joystickMode,
                     autoPotion: autoPotionEnabled,
                     vibrationEnabled: vibrationEnabled,
                     enemyAlertEnabled: enemyAlertEnabled,
-                    floatingTextEnabled: floatingTextEnabled,
-                    touchpadSize: touchpadSize
+                    floatingTextEnabled: floatingTextEnabled
                 }));
                 const st = document.getElementById('keybind-save-status');
                 if (st) {
@@ -11601,7 +11621,7 @@
         // =====================================================================
         // v3.8.0 (BUILD 20261222.10) : 입장 전 [들고 갈 스킬 유형 2개 선택] + 2유형 전환 제한
         //   · 호드 · 보스러시 · 모험 입장 직전 1회 모달 → 정확히 2개 선택 → 입장
-        //   · 마지막 조합은 localStorage(dungeon_particle_loadout_v1) 의 skillLoadout 필드에 저장
+        //   · 마지막 조합은 localStorage(dp_lite_loadout_v1) 의 skillLoadout 필드에 저장
         //     (같은 키의 보스러시 출전 장비 weapon/armor/accessory 는 그대로 보존)
         //   · 입장 후에는 고른 2개(activeLoadout) 사이에서만 Shift/터치 순환·직접 선택 1:1 토글
         //   · 연습하기(tutorial)는 예외 — 4유형 자유 전환 + 스킬트리 4열
@@ -12031,7 +12051,7 @@
         //   ※ v3.7.0 (BUILD 20261221.2) : 칭호 골드 보너스 폐지 — 방 들락날락 반복 지급 방지
         //   ※ 보스러시 모드 안에서는 칭호 능력치를 적용하지 않고 외형 오오라만 표시한다 (공정성).
         // v3.7.0 : 배포판 — 로컬 체험 오오라는 비활성화(체험 UI·선택 로직 제거). 실제 보스러시 완주 해금으로만 오오라를 얻는다.
-        const DP_TITLE_STORAGE_KEY = 'dungeon_particle_titles_v1';
+        const DP_TITLE_STORAGE_KEY = 'dp_lite_titles_v1'; // BUILD 20261224.16 : 본편과 저장 키 분리
         const DP_TITLE_ORDER = ['easy', 'normal', 'hard'];
         const DP_TITLE_DEFS = {
             easy:   { id: 'easy',   diffLabel: 'EASY',   name: '신속의 도전자', aura: 'silver',        auraName: '은색 오오라',     color: '#cbd5e1',
@@ -12204,14 +12224,14 @@
  // v3.6.3 미니게임 목록
         // ===== v3.7.0 (BUILD 20261222.2) : 호드 맵 선택 = 모험 스테이지 클리어 해금 =====
         //   지역 테마는 같은 id 의 모험 스테이지를 클리어해야 열린다. 기본 아레나는 모험 스테이지를 1개 이상 클리어하면 열린다.
-        //   클리어 기록은 모험 세이브(localStorage 'dungeon_particle_adventure_v1' → advProgress.cleared)를 그대로 따른다.
+        //   클리어 기록은 모험 세이브(localStorage 'dp_lite_adventure_v1' → advProgress.cleared)를 그대로 따른다.
         const HORDE_LOCK_SVG = '<svg class="theme-lock-ico" width="9" height="10" viewBox="0 0 9 10" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="0" width="5" height="1" fill="#94a3b8"/><rect x="1" y="1" width="1" height="3" fill="#94a3b8"/><rect x="7" y="1" width="1" height="3" fill="#94a3b8"/><rect x="1" y="4" width="7" height="6" fill="#cbd5e1"/><rect x="4" y="6" width="1" height="2" fill="#334155"/></svg>';
 
         // ===== v3.6.3 미니게임 시즌 : 모드 선택 → 미니게임 → 스키타기·덩굴타기(무한) =====
         const MINIGAME_IDS = ['snowSki', 'forestVine', 'deepSea'];
         function vineEndlessBestText() {
             try {
-                const b = JSON.parse(localStorage.getItem('dungeon_particle_forest_vine_endless_best_v1') || 'null') || {};
+                const b = JSON.parse(localStorage.getItem('dp_lite_forest_vine_endless_best_v1') || 'null') || {};
                 if (b.dist > 0) return `최고 거리 ${b.dist}m`;
             } catch (_) { dpWarn(_, 'vineEndlessBestText'); }
             return '기록 없음 · 도전해 보세요';
@@ -12347,7 +12367,7 @@
                 const titleEl = document.getElementById('ready-mode-title');
                 if (titleEl) titleEl.innerHTML = mode === 'boss_rush'
                     ? `<div class="px-icon-wrap"><svg width="26" height="26" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect class="px-spark-a" x="2" y="3" width="1" height="1" fill="#e9d5ff"/><rect class="px-spark-b" x="8" y="1" width="1" height="1" fill="#fef08a"/><rect class="px-spark-a" x="13" y="3" width="1" height="1" fill="#c084fc"/><rect x="2" y="5" width="2" height="5" fill="#facc15"/><rect x="7" y="4" width="2" height="6" fill="#fde047"/><rect x="12" y="5" width="2" height="5" fill="#facc15"/><rect x="4" y="7" width="3" height="3" fill="#eab308"/><rect x="9" y="7" width="3" height="3" fill="#eab308"/><rect x="2" y="10" width="12" height="2" fill="#facc15"/><rect x="2" y="12" width="12" height="1" fill="#a16207"/><rect x="4" y="9" width="1" height="1" fill="#38bdf8"/><rect x="7" y="8" width="2" height="2" fill="#c084fc"/><rect x="11" y="9" width="1" height="1" fill="#f43f5e"/></svg></div><span>보스 러시 <span style="font-size:0.7em;color:${getBossRushConfig().color}">[${getBossRushConfig().label}]</span></span>`
-                    : `<div class="px-icon-wrap"><svg width="26" height="26" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect class="px-spark-a" x="2" y="3" width="1" height="1" fill="#facc15"/><rect class="px-spark-b" x="13" y="2" width="1" height="1" fill="#fb7185"/><rect class="px-spark-a" x="13" y="10" width="1" height="1" fill="#f97316"/><rect x="7" y="2" width="2" height="2" fill="#fef08a"/><rect x="6" y="4" width="4" height="2" fill="#facc15"/><rect x="5" y="5" width="6" height="3" fill="#f97316"/><rect x="4" y="7" width="8" height="4" fill="#ef4444"/><rect x="5" y="11" width="6" height="2" fill="#b91c1c"/><rect x="6" y="8" width="4" height="3" fill="#facc15"/><rect x="7" y="9" width="2" height="2" fill="#fef08a"/></svg></div><span>호드 모드 <span style="font-size:0.7em;color:${hordeThemeOf(hordeTheme).color}">[${hordeThemeOf(hordeTheme).name}]</span></span>`;
+                    : `<div class="px-icon-wrap"><svg width="26" height="26" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect class="px-spark-a" x="2" y="3" width="1" height="1" fill="#facc15"/><rect class="px-spark-b" x="13" y="2" width="1" height="1" fill="#fb7185"/><rect class="px-spark-a" x="13" y="10" width="1" height="1" fill="#f97316"/><rect x="7" y="2" width="2" height="2" fill="#fef08a"/><rect x="6" y="4" width="4" height="2" fill="#facc15"/><rect x="5" y="5" width="6" height="3" fill="#f97316"/><rect x="4" y="7" width="8" height="4" fill="#ef4444"/><rect x="5" y="11" width="6" height="2" fill="#b91c1c"/><rect x="6" y="8" width="4" height="3" fill="#facc15"/><rect x="7" y="9" width="2" height="2" fill="#fef08a"/></svg></div><span>호드 모드 <span style="font-size:0.7em;color:#facc15">[기본 아레나]</span></span>`;
                 const rp = document.getElementById('ready-prompt-overlay');
                 if (rp) rp.style.display = 'flex';
             } else if (mode === 'boss_rush') {
@@ -13265,9 +13285,9 @@
         let currentEquipmentTab = 'weapon';
 
         // ===== v3.7.0 (BUILD 20261222.1) : 적 도감 — 실전 1기 이상 처치 해금 =====
-        //   localStorage 'dungeon_particle_enemy_codex_v1' 에 { [enemyType]: killCount } 로 영구 저장한다.
+        //   localStorage 'dp_lite_enemy_codex_v1' 에 { [enemyType]: killCount } 로 영구 저장한다.
         //   연습하기(gameMode === 'tutorial')의 처치는 해금에 포함하지 않는다.
-        const ENEMY_CODEX_STORAGE_KEY = 'dungeon_particle_enemy_codex_v1';
+        const ENEMY_CODEX_STORAGE_KEY = 'dp_lite_enemy_codex_v1'; // BUILD 20261224.16 : 본편과 저장 키 분리
         let enemyCodexKills = null;
         function dpLoadEnemyCodex() {
             if (enemyCodexKills) return enemyCodexKills;
@@ -22507,9 +22527,9 @@
             ctx.fillRect(Math.floor(x / FX_PX) * FX_PX, Math.floor(y / FX_PX) * FX_PX, FX_PX, FX_PX);
         }
         // ===== 모드별 최고 기록 (v1.5: 전용 키에 통합 저장) =====
-        // 저장 위치: dungeon_particle_highscores_v1 / 구조: { horde:{bestWave,bestKills,bestLv}, boss_rush:{bestFloor,bestTime,bestKills,bestLv} }
-        const HIGHSCORE_STORAGE_KEY = 'dungeon_particle_highscores_v1';
-        const HORDE_BEST_KEY = 'mercenary_horde_best_v1'; // v1.4 이하 호드 전용 키 (1회 이전용)
+        // 저장 위치: dp_lite_highscores_v1 / 구조: { horde:{bestWave,bestKills,bestLv}, boss_rush:{bestFloor,bestTime,bestKills,bestLv} }
+        const HIGHSCORE_STORAGE_KEY = 'dp_lite_highscores_v1'; // BUILD 20261224.16 : 본편과 저장 키 분리
+        const HORDE_BEST_KEY = 'dp_lite_horde_best_v1'; // BUILD 20261224.16 : 본편과 저장 키 분리 (옛 키는 아래 1회 복사 이전 대상)
         let highScores = null;
 
         function defaultBossRushRecord() {
@@ -27706,7 +27726,7 @@
 
         function resetConsumableSlots() {
             consumSlots = CONSUMABLE_SLOT_IDS.slice();
-            try { localStorage.removeItem('dungeon_particle_consumable_slots_v1'); } catch (e) { dpWarn(e, 'resetConsumableSlots'); }
+            try { localStorage.removeItem('dp_lite_consumable_slots_v1'); } catch (e) { dpWarn(e, 'resetConsumableSlots'); }
             try { renderConsumableHUD(); } catch (e) { dpWarn(e, 'resetConsumableSlots'); }
         }
 
@@ -40087,7 +40107,7 @@
         // 순서: 지역 선택 → (첫 방문 스토리) → 방1 → 방2 → 보스방 → 보상 상자 → 귀환 포탈
         // v2.4.0 : 7개 지역 모두 처음부터 열려 있고, 마지막 '심연의 균열'을 클리어하면 엔딩.
         // =====================================================================
-        const ADV_SAVE_KEY = 'dungeon_particle_adventure_v1';
+        const ADV_SAVE_KEY = 'dp_lite_adventure_v1'; // BUILD 20261224.16 : 본편 모험 세이브와 분리 — Lite 보스 클리어 기록 전용
    // v3.7.1 : 1구역(3×3) 8지역+마계 — 수정동굴은 2구역 탭으로 분리
 
         // v3.4.0 : 엔딩 문구 교체 — 'THE END / 플레이해 주셔서 감사합니다'는 8지역 전부 클리어 때만 나오는 축하 문구로 바꿨다
@@ -45145,6 +45165,8 @@
                 enableTouchControls();
             }
             loadUserSettings();
+            // BUILD 20261224.16 : Lite 전용 키(dp_lite_adventure_v1)의 보스 클리어 기록을 읽어 누적한다
+            try { advLoadProgress(); } catch (_) { dpWarn(_, 'onload'); }
             try { updateAutoAimUI(); } catch (_) { dpWarn(_, 'onload'); }
             // v3.3.7 : 자동 물약 · 가상 조이스틱 모드 초기화
             try { updateAutoPotionUI(); } catch (_) { dpWarn(_, 'onload'); }
@@ -48740,7 +48762,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   'use strict';
 
   var LITE_VERSION = 'v0.2.0';
-  var LITE_BUILD = '20261224.14';
+  var LITE_BUILD = '20261224.16';
   var COMBO_WINDOW_MS_CFG = 2000; // BUILD 20261224.2: 3.0s → 2.0s combo window
   var LITE_BADGE = 'LITE ' + LITE_VERSION + ' · BUILD ' + LITE_BUILD;
   var FULL_GAME_URL = 'https://rarics-cloud.github.io/DungeonParticle/';
@@ -49448,6 +49470,13 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     try { LT.prevLv = player.lv; } catch (e) {}
     try { updateHUD(); } catch (e) {}
     liteShowHudNow();
+    if (mode === 'boss_rush') {
+      // BUILD 20261224.15 : 엔진 dpBossRushOpenSetupSkillTree 가 Lite 제거 과정에서 빈 스텁이 돼
+      //   보스 예고·카운트다운·타이머(bossRushClockRunning)가 시작되지 않았다.
+      //   그 상태에서는 보스를 죽여도 전환 조건(enemies 0 && clockRunning)이 영원히 안 맞아 다음 층으로 안 넘어갔다.
+      //   Lite 오버라이드 openSkillTreeModal 이 SP 자동 투자 후 카운트다운을 시작하므로 여기서 직접 깨운다.
+      try { bossRushAwaitingStart = true; openSkillTreeModal(); } catch (e) { console.warn(e); }
+    }
   }
 
   // BUILD 20261224.4 : 게임 시작과 같은 순간(프레임 대기 없이) 컨트롤러 UI(#lite-hud)를 즉시 표시
@@ -49789,8 +49818,21 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     } catch (e) { return false; }
   }
   function liteNearest(maxDist) {
-    if (typeof enemies === 'undefined' || !enemies || !enemies.length) return null;
     var best = null, bestScore = Infinity;
+    // BUILD 20261224.15 : 심연의 군주 일반 분신은 enemies 가 아닌 abyssClones 에 있어 평타 자동공격이 안 나갔다.
+    //   부술 수 있는 일반 분신(kind normal · windup)만 조준 대상에 넣는다 (표식 분신은 파괴 불가라 제외).
+    try {
+      if (typeof abyssClones !== 'undefined' && abyssClones) {
+        for (var ci = 0; ci < abyssClones.length; ci++) {
+          var c = abyssClones[ci];
+          if (!c || c.kind === 'mark' || c.phase !== 'windup' || !(c.hp > 0)) continue;
+          var cd = Math.hypot(c.x - player.x, c.y - player.y) - 15;
+          if (maxDist && cd > maxDist) continue;
+          if (cd < bestScore) { bestScore = cd; best = { x: c.x, y: c.y, radius: 30, liteAbyssClone: c }; }
+        }
+      }
+    } catch (e) {}
+    if (typeof enemies === 'undefined' || !enemies || !enemies.length) return best;
     for (var i = 0; i < enemies.length; i++) {
       var en = enemies[i];
       if (!en || en.dead || !(en.hp > 0)) continue;
@@ -50301,6 +50343,13 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     var dtL = liteLastTickNow ? Math.min(0.05, Math.max(0, (now - liteLastTickNow) / 1000)) : 0.016;
     liteLastTickNow = now;
     var inRun = liteInRunSafe();
+    if (inRun && gameMode === 'boss_rush' && !bossRushTransitioning && !bossRushCountdownActive
+        && !bossWarningActive && !bossRushAwaitingStart && !bossRushResultOpen
+        && typeof enemies !== 'undefined' && enemies && enemies.length === 0
+        && player && player.hp > 0 && !bossRushClockRunning) {
+      // BUILD 20261224.15 : 안전망 — 어떤 경로로든 타이머가 안 켜진 채 보스가 죽으면 전환이 막히므로 켜 준다
+      bossRushClockRunning = true;
+    }
     if (inRun) {
       try { liteTuneFrostQueen(dtL); } catch (e) {}
       if (!isPaused) {
