@@ -3408,12 +3408,15 @@
 
         let bgmGain = null;
         let bgmToneFilter = null;   // v3.6.7 : 저스트 회피 시간 감속 중 BGM 로우패스 톤용 필터
-        let bgmSlowApplied = false; // v3.6.7 : BGM 감속(템포·게인·톤) 적용 상태
+        let bgmSlowApplied = 0; // BGM 감속 적용 상태 (0 평소 · 1 저스트 회피 · 2 주인공 사망)
         const BGM_NORMAL_GAIN = 0.24;
         const BGM_SLOW_GAIN = 0.185;        // 감속 중에는 게인을 살짝 낮춤
         const BGM_NORMAL_LOWPASS = 20000;   // 평소에는 사실상 로우패스 없음
         const BGM_SLOW_LOWPASS = 1500;      // 감속 중에는 차분한 저음 통과 톤
         const BGM_SLOW_TEMPO_SCALE = 0.57;  // 감속 중 BGM 진행 속도(박자 간격 ×약 1.75)
+        const BGM_DEATH_GAIN = 0.14;        // 주인공 사망 슬로우 중에는 더 낮게
+        const BGM_DEATH_LOWPASS = 900;      // 사망 중에는 더 먹먹한 저음 통과 톤
+        const BGM_DEATH_TEMPO_SCALE = 0.38; // 사망 중 BGM 진행 속도(박자 간격 ×약 2.63)
         let bgmNoiseBuf = null;
         let bgmCursorSec = 0;
         let bgmNextAudioTime = 0;
@@ -3861,7 +3864,7 @@
                 bgmNextAudioTime = 0;
                 try { if (bgmGain && audioCtx) bgmGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.03); } catch (e) { dpWarn(e, 'stepBattleBgmScheduler'); }
                 if (bgmSlowApplied) {
-                    bgmSlowApplied = false;
+                    bgmSlowApplied = 0;
                     try { if (bgmToneFilter && audioCtx) bgmToneFilter.frequency.setTargetAtTime(BGM_NORMAL_LOWPASS, audioCtx.currentTime, 0.03); } catch (e) { dpWarn(e, 'stepBattleBgmScheduler'); }
                 }
                 return;
@@ -3870,13 +3873,19 @@
             if (!ensureBgmNodes()) return;
             // v3.6.7 : 저스트 회피 시간 감속 중이면 BGM을 차분하게 — 템포 ×0.57 · 게인 살짝 낮춤 · 로우패스 톤.
             //   감속이 끝나면(타이머 0) 즉시 원래 템포·게인·톤으로 복귀.
-            let bgmSlowOn = false;
-            try { bgmSlowOn = (typeof player !== 'undefined' && player && (player.justTimeSlowTimer || 0) > 0); } catch (e) { dpWarn(e, 'stepBattleBgmScheduler'); }
-            try { bgmGain.gain.setTargetAtTime(bgmSlowOn ? BGM_SLOW_GAIN : BGM_NORMAL_GAIN, audioCtx.currentTime, bgmSlowOn ? 0.05 : 0.03); } catch (e) { dpWarn(e, 'stepBattleBgmScheduler'); }
-            if (bgmSlowOn !== bgmSlowApplied) {
-                bgmSlowApplied = bgmSlowOn;
+            // 주인공 사망/쓰러짐 중에는 저스트 회피보다 더 느리게 — 템포 ×0.38 · 게인 낮춤 · 로우패스 톤.
+            let bgmSlowLevel = 0;
+            try {
+                const deathSlow = (typeof hordeDeathTimer !== 'undefined' && hordeDeathTimer !== null)
+                    || (typeof player !== 'undefined' && player && (player.heroFallT || 0) > 0);
+                const justSlow = (typeof player !== 'undefined' && player && (player.justTimeSlowTimer || 0) > 0);
+                bgmSlowLevel = deathSlow ? 2 : (justSlow ? 1 : 0);
+            } catch (e) { dpWarn(e, 'stepBattleBgmScheduler'); }
+            try { bgmGain.gain.setTargetAtTime(bgmSlowLevel === 2 ? BGM_DEATH_GAIN : (bgmSlowLevel === 1 ? BGM_SLOW_GAIN : BGM_NORMAL_GAIN), audioCtx.currentTime, bgmSlowLevel ? 0.08 : 0.03); } catch (e) { dpWarn(e, 'stepBattleBgmScheduler'); }
+            if (bgmSlowLevel !== bgmSlowApplied) {
+                bgmSlowApplied = bgmSlowLevel;
                 try {
-                    if (bgmToneFilter) bgmToneFilter.frequency.setTargetAtTime(bgmSlowOn ? BGM_SLOW_LOWPASS : BGM_NORMAL_LOWPASS, audioCtx.currentTime, 0.05);
+                    if (bgmToneFilter) bgmToneFilter.frequency.setTargetAtTime(bgmSlowLevel === 2 ? BGM_DEATH_LOWPASS : (bgmSlowLevel === 1 ? BGM_SLOW_LOWPASS : BGM_NORMAL_LOWPASS), audioCtx.currentTime, 0.08);
                 } catch (e) { dpWarn(e, 'stepBattleBgmScheduler'); }
             }
 
@@ -3890,7 +3899,7 @@
             }
             const activeEvents = tr.events;
             const tempoInv = tr.bossVar ? (1 / (tr.bossTempo || 1.19)) : 1;
-            const slowRate = bgmSlowOn ? BGM_SLOW_TEMPO_SCALE : 1;   // v3.6.7 : 감속 중에는 곡 커서가 천천히 흐른다
+            const slowRate = bgmSlowLevel === 2 ? BGM_DEATH_TEMPO_SCALE : (bgmSlowLevel === 1 ? BGM_SLOW_TEMPO_SCALE : 1);   // 감속 중에는 곡 커서가 천천히 흐른다
             const activeDuration = tr.duration * tempoInv;
 
             const now = audioCtx.currentTime;
@@ -5059,29 +5068,59 @@
             // 마지막으로 바라보던 방향의 사망 프레임 사용 (왼쪽은 시트 전용 프레임, 반전 아님)
             player.heroFallFace = (f.indexOf('up') === 0 || f.indexOf('atkU') === 0) ? 'U'
                 : (f.indexOf('right') === 0 || f.indexOf('atkR') === 0) ? (player.heroFallFlip ? 'L' : 'R') : 'D';
-            player.heroFallTotal = revive ? 0.95 : 1.75;
+            // 슬로우 사망 연출: 히트스톱(화면 정지) → 천천히 쓰러짐 → 누운 뒤 화면이 천천히 붉어짐.
+            player.heroFallHitstop = revive ? 0.18 : 0.24;
+            player.heroFallDur = revive ? 1.05 : 1.45;
+            player.heroFallRise = revive ? 0.55 : 0;
+            player.heroFallTotal = revive ? 2.35 : 3.69; // 완전히 쓰러진 뒤 2초 있다가 다시하기 팝업
             player.heroFallT = revive ? player.heroFallTotal : 0;
+            try { hitStop = Math.max(hitStop, player.heroFallHitstop); } catch (e) { dpWarn(e, 'dpStartHeroFall'); }
+        }
+        function dpHeroFallState() {
+            const total = player.heroFallTotal || 3.69;
+            let elapsed = null;
+            if (hordeDeathTimer !== null) elapsed = total - hordeDeathTimer;
+            else if ((player.heroFallT || 0) > 0) elapsed = total - player.heroFallT;
+            if (elapsed === null) return null;
+            return {
+                elapsed: Math.max(0, Math.min(total, elapsed)), total,
+                hitstop: player.heroFallHitstop || 0.24,
+                fallDur: player.heroFallDur || 1.45,
+                rise: player.heroFallRise || 0,
+                revive: hordeDeathTimer === null
+            };
+        }
+        function dpHeroFallProgress(st) {
+            if (st.elapsed < st.hitstop) return 0;
+            if (st.revive && st.rise > 0 && st.elapsed > st.total - st.rise) {
+                return Math.max(0, Math.min(1, (st.total - st.elapsed) / st.rise));
+            }
+            return Math.max(0, Math.min(1, (st.elapsed - st.hitstop) / st.fallDur));
         }
         function dpDrawHeroFall() {
-            let elapsed, total;
-            if (hordeDeathTimer !== null) { total = 1.75; elapsed = total - hordeDeathTimer; }
-            else if ((player.heroFallT || 0) > 0) { total = player.heroFallTotal || 0.95; elapsed = total - player.heroFallT; }
-            else return false;
-            const fallDur = 0.58;
-            let p = Math.max(0, Math.min(1, elapsed / fallDur));
-            if (hordeDeathTimer === null && elapsed > total - 0.28) { // 부활 경로: 마지막에 역재생으로 다시 일어선다
-                p = Math.max(0, Math.min(1, (total - elapsed) / 0.28));
-            }
+            const st = dpHeroFallState();
+            if (!st) return false;
+            const p = dpHeroFallProgress(st);
             const face = player.heroFallFace || 'D';
             const count = face === 'D' ? 4 : 3;
-            const frame = 'die' + face + Math.min(count - 1, Math.floor(p * count));
+            // 프레임마다 오래 머물러 천천히 무너지게 (서 있음 → 주저앉음 → 엎드림 → 누움)
+            const frameIdx = count === 4
+                ? (p < 0.18 ? 0 : (p < 0.52 ? 1 : (p < 0.82 ? 2 : 3)))
+                : (p < 0.22 ? 0 : (p < 0.62 ? 1 : 2));
+            const frame = 'die' + face + frameIdx;
             ctx.save();
             ctx.fillStyle = 'rgba(0,0,0,0.5)';
             ctx.beginPath();
             ctx.ellipse(player.x, player.y + 18, 16 + 9 * p, 6, 0, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
-            if (DP_HERO_READY && dpHeroAtlasDraw(ctx, frame, player.x, player.y, 48, false, 0, null)) return true;
+            if (DP_HERO_READY) {
+                // 쓰러지는 동안 캐릭터 플래시는 넣지 않는다 (죽는 모습이 가려짐).
+                const shakeX = st.elapsed < st.hitstop ? (Math.floor(st.elapsed / 0.07) % 2 ? 1.5 : -1.5) : 0;
+                if (dpHeroAtlasDraw(ctx, frame, player.x + shakeX, player.y, 48, false, 0, null)) {
+                    return true;
+                }
+            }
             if (!DP_HERO_READY && !DP_HERO_FAILED) return true; // 로딩 중 기존 도트 겹침 방지
             if (player.heroFallSprite) {
                 drawMercSprite(player.heroFallSprite, player.x, player.y, 3, !!player.heroFallFlip, false);
@@ -25873,7 +25912,7 @@
                 triggerVibration([90, 40, 120]);
                 spawnParticles(player.x, player.y, '#991b1b', 28, 190);
                 spawnParticles(player.x, player.y, '#ef4444', 18, 145);
-                hordeDeathTimer = 1.75;
+                hordeDeathTimer = player.heroFallTotal || 3.69;
                 addFloatingText(player.x, player.y - 48, 'YOU DIED', '#ef4444');
                 updateHUD();
             } else if (player.hp <= 0 && gameMode !== 'horde' && gameMode !== 'adventure') {
@@ -28838,49 +28877,87 @@
             // v3.6.7 : 저스트 회피 전체 시간 감속 — 주인공(이동·공격·스킬·쿨·대시·버프)은 정상 dt,
             //   맵 전체 적·보스 패턴·적 투사체·보스 전용 피사체·모험 지역 기믹 타이머만 0.30배 슬로우 모션.
             //   플레이어 투사체(projectiles)·스킬·플레이어 이펙트는 dt 그대로 쓴다.
-            const worldDt = ((player.justTimeSlowTimer || 0) > 0) ? dt * 0.30 : dt;
+            // 화면 슬로우는 주인공이 쓰러지는 동안만 건다 (히트스톱 정지 → 쓰러짐 0.35배 → 완전히 쓰러진 뒤 해제).
+            const dpFallSt = (typeof dpHeroFallState === 'function') ? dpHeroFallState() : null;
+            const dpScreenDt = !dpFallSt ? dt
+                : (dpFallSt.elapsed < dpFallSt.hitstop ? 0
+                : (dpFallSt.elapsed < dpFallSt.hitstop + dpFallSt.fallDur ? dt * 0.35 : dt));
+            const worldDt = ((player.justTimeSlowTimer || 0) > 0) ? Math.min(dpScreenDt, dt * 0.30) : dpScreenDt;
             try { updateBossMeleeTrails(worldDt); } catch (e) { dpWarn(e, 'update'); }   // v3.6.7 : 보스 근접 평타 칼 잔상 페이드
-            if (inkBlindTimer > 0) inkBlindTimer = Math.max(0, inkBlindTimer - dt);
-            if (sandBlindTimer > 0) sandBlindTimer = Math.max(0, sandBlindTimer - dt);
-            try { updateScimitarDashBuff(dt); } catch (e) { dpWarn(e, 'update'); }
+            if (inkBlindTimer > 0) inkBlindTimer = Math.max(0, inkBlindTimer - dpScreenDt);
+            if (sandBlindTimer > 0) sandBlindTimer = Math.max(0, sandBlindTimer - dpScreenDt);
+            try { updateScimitarDashBuff(dpScreenDt); } catch (e) { dpWarn(e, 'update'); }
             try { scanJustDodgeGraze(); } catch (e) { dpWarn(e, 'update'); }
             // v3.3.7 : 자동 물약 (HP 30% 이하일 때 HP 포션 자동 사용 · 1.5초 쿨)
-            try { updateAutoPotion(dt); } catch (e) { dpWarn(e, 'update'); }
+            try { updateAutoPotion(dpScreenDt); } catch (e) { dpWarn(e, 'update'); }
             // v1.9 : 장비 이펙트 · 보물상자
-            updateWaveSlashes(dt);
-            updateEffectLines(dt);
-            updateDelayedBlasts(dt);
-            try { updateDpRifts(dt); } catch (e) { dpWarn(e, 'update'); }
-            try { updateDpEmberNodes(dt); } catch (e) { dpWarn(e, 'update'); }
-            try { updateDemonFlames(dt); } catch (e) { dpWarn(e, 'update'); }
-            try { updateDemonDust(dt); } catch (e) { dpWarn(e, 'update'); }
+            updateWaveSlashes(dpScreenDt);
+            updateEffectLines(dpScreenDt);
+            updateDelayedBlasts(dpScreenDt);
+            try { updateDpRifts(dpScreenDt); } catch (e) { dpWarn(e, 'update'); }
+            try { updateDpEmberNodes(dpScreenDt); } catch (e) { dpWarn(e, 'update'); }
+            try { updateDemonFlames(dpScreenDt); } catch (e) { dpWarn(e, 'update'); }
+            try { updateDemonDust(dpScreenDt); } catch (e) { dpWarn(e, 'update'); }
             try { dpAnchorChainTick(worldDt); } catch (e) { dpWarn(e, 'update'); }
             try { dpBossCompressTick(worldDt); } catch (e) { dpWarn(e, 'update'); }
             try { dpDemonPhaseAshTick(worldDt); } catch (e) { dpWarn(e, 'update'); }
-            updateTreasureChests(dt);
+            updateTreasureChests(dpScreenDt);
             if ((gameMode === 'horde' || (gameMode === 'boss_rush' && bossRushClockRunning)) && hordeDeathTimer === null) runElapsed += dt;
             if (hordeDeathTimer !== null) {
+                const dpDeathSt = dpHeroFallState();
+                const dpDeathElapsed = dpDeathSt ? dpDeathSt.elapsed : 0;
+                // 히트스톱 동안 화면 연출 정지, 쓰러지는 동안 피 파티클도 슬로우로.
+                const dpDeathFxDt = !dpDeathSt || dpDeathElapsed < dpDeathSt.hitstop ? 0
+                    : (dpDeathElapsed < dpDeathSt.hitstop + dpDeathSt.fallDur ? dt * 0.35 : dt);
+                if (hitStop > 0) hitStop = Math.max(0, hitStop - dt);
                 hordeDeathTimer = Math.max(0, hordeDeathTimer - dt);
-                if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 35);
+                if (screenShake > 0) screenShake = Math.max(0, screenShake - dpDeathFxDt * 18);
                 for (let i = particles.length - 1; i >= 0; i--) {
                     const p = particles[i];
                     if (p.isPixelShard) {
-                        p.vy += (p.gravity || 360) * dt;
-                        p.vx *= Math.pow(0.45, dt);
-                        p.rot = (p.rot || 0) + (p.vRot || 0) * dt;
+                        p.vy += (p.gravity || 360) * dpDeathFxDt;
+                        p.vx *= Math.pow(0.45, dpDeathFxDt);
+                        p.rot = (p.rot || 0) + (p.vRot || 0) * dpDeathFxDt;
                     }
-                    p.x += p.vx * dt; p.y += p.vy * dt;
+                    p.x += p.vx * dpDeathFxDt; p.y += p.vy * dpDeathFxDt;
                     if (p.isPixelShard && p.groundY !== undefined && p.vy > 0 && p.y >= p.groundY) {
                         p.y = p.groundY;
                         if ((p.bouncesLeft ?? 0) > 0 && Math.abs(p.vy) > 38) { p.vy = -Math.abs(p.vy) * (p.restitution ?? 0.42); p.vx *= 0.72; p.bouncesLeft--; }
                         else { p.vy = 0; p.vx = 0; }
                     }
-                    p.life -= dt;
+                    p.life -= dpDeathFxDt;
                     if (p.life <= 0) particles.splice(i, 1);
                 }
                 for (let i = floatingTexts.length - 1; i >= 0; i--) {
-                    floatingTexts[i].y -= 22 * dt; floatingTexts[i].life -= dt;
+                    floatingTexts[i].y -= 22 * dpDeathFxDt; floatingTexts[i].life -= dpDeathFxDt;
                     if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+                }
+                // 쓰러지는 동안 화면 전체가 슬로우로 흐른다: 적·투사체도 0.35배로만 움직인다.
+                if (dpDeathSt && dpDeathElapsed >= dpDeathSt.hitstop && dpDeathElapsed < dpDeathSt.hitstop + dpDeathSt.fallDur) {
+                    for (const en of enemies) {
+                        if (!en || !(en.hp > 0) || !isFinite(en.x) || !isFinite(en.y)) continue;
+                        const edx = player.x - en.x, edy = player.y - en.y;
+                        const edist = Math.hypot(edx, edy);
+                        const stopDist = (en.radius || 18) + 24;
+                        if (edist > stopDist) {
+                            const espd = Math.min(en.speed || 60, 190);
+                            const estep = Math.min(edist - stopDist, espd * dpDeathFxDt);
+                            en.x += (edx / edist) * estep;
+                            en.y += (edy / edist) * estep;
+                        }
+                    }
+                    for (const arr of [projectiles, enemyProjectiles]) {
+                        for (let i = arr.length - 1; i >= 0; i--) {
+                            const pr = arr[i];
+                            if (!pr) continue;
+                            if (isFinite(pr.vx)) pr.x += pr.vx * dpDeathFxDt;
+                            if (isFinite(pr.vy)) pr.y += pr.vy * dpDeathFxDt;
+                            if (typeof pr.life === 'number') {
+                                pr.life -= dpDeathFxDt;
+                                if (pr.life <= 0) arr.splice(i, 1);
+                            }
+                        }
+                    }
                 }
                 if (hordeDeathTimer <= 0 && !hordeGameOver) showHordeGameOver();
                 return;
@@ -28950,6 +29027,9 @@
             updateHordeFieldDrops(dt);
             if (hitStop > 0) {
                 hitStop -= dt;
+                if ((player.heroFallT || 0) > 0 && hordeDeathTimer === null) {
+                    player.heroFallT = Math.max(0.001, player.heroFallT - dt);
+                }
                 return;
             }
             if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 35);
@@ -39685,6 +39765,31 @@
                 ctx.fillRect(0, 0, width, height);
             }
 
+            // 주인공이 완전히 쓰러진 뒤부터 화면이 천천히 붉어진다 (부활 경로는 일어설 때 같이 걷힌다).
+            try {
+                const dpRedSt = dpHeroFallState();
+                if (dpRedSt) {
+                    const redStart = dpRedSt.hitstop + dpRedSt.fallDur;
+                    let redP = Math.max(0, Math.min(1, (dpRedSt.elapsed - redStart) / 0.9));
+                    if (dpRedSt.revive && dpRedSt.rise > 0 && dpRedSt.elapsed > dpRedSt.total - dpRedSt.rise) {
+                        redP *= Math.max(0, Math.min(1, (dpRedSt.total - dpRedSt.elapsed) / dpRedSt.rise));
+                    }
+                    const redA = redP * redP * (3 - 2 * redP);
+                    if (redA > 0) {
+                        ctx.save();
+                        ctx.setTransform(1, 0, 0, 1, 0, 0);
+                        ctx.fillStyle = `rgba(153, 27, 27, ${(0.30 * redA).toFixed(3)})`;
+                        ctx.fillRect(0, 0, width, height);
+                        const dpRedG = ctx.createRadialGradient(width * 0.5, height * 0.5, Math.min(width, height) * 0.18, width * 0.5, height * 0.5, Math.max(width, height) * 0.62);
+                        dpRedG.addColorStop(0, 'rgba(127, 29, 29, 0)');
+                        dpRedG.addColorStop(1, `rgba(127, 29, 29, ${(0.55 * redA).toFixed(3)})`);
+                        ctx.fillStyle = dpRedG;
+                        ctx.fillRect(0, 0, width, height);
+                        ctx.restore();
+                    }
+                }
+            } catch (e) { dpWarn(e, 'hero-death-red'); }
+
             // v2.1 : 저스트 회피 — 짧은 시안/흰색 섬광
             if ((player.justDodgeFlash || 0) > 0) {
                 ctx.save();
@@ -47951,7 +48056,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   'use strict';
 
   var LITE_VERSION = 'v0.2.1';   // BUILD 20261224.21 : 히드라 독 너프 버전업
-  var LITE_BUILD = '20261224.25';
+  var LITE_BUILD = '20261224.27';
   var COMBO_WINDOW_MS_CFG = 2000; // BUILD 20261224.2: 3.0s → 2.0s combo window
   var LITE_BADGE = 'LITE ' + LITE_VERSION + ' · BUILD ' + LITE_BUILD;
   var FULL_GAME_URL = 'https://rarics-cloud.github.io/DungeonParticle/';
