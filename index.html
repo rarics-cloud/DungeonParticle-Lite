@@ -7830,6 +7830,7 @@
             lingeringPools.push({
                 kind,
                 owner: en || null,
+                ownerType: (en && en.type) || null,
                 x, y,
                 radius,
                 life, maxLife: life,
@@ -23410,19 +23411,44 @@
         // ===== 추가패치 공용 헬퍼 (1·3·4·6·8·9) =====
         // 4 : 피해형 상태이상(독·화상) 최대 3중첩 — 중첩마다 남은 시간을 따로 세고, 초과분은 파티클 연출만 남긴다.
         //     연속 장판이 매 프레임 중첩을 쌓지 않도록 중첩 추가 간격 0.7초를 둔다 (그 사이 재적용은 지속만 갱신).
-        function dpStatusApply(obj, kind, dur) {
+        function dpStatusApply(obj, kind, dur, opts) {
             if (!obj || !(dur > 0)) return 0;
             const key = kind + 'Stacks';
             if (!Array.isArray(obj[key])) obj[key] = [];
             const stacks = obj[key];
+            // BUILD 20261224.21 (Lite v0.2.1) : 히드라 독만 출처를 표시해 1중첩·틱 피해 2로 분리한다.
+            //   다른 독 몹(독사·거미·키메라·스콜피온 킹 등)은 기존 최대 3중첩·틱 피해 5 그대로다.
+            const dmgKey = key + 'Dmg', srcKey = key + 'Src';
+            if (!Array.isArray(obj[dmgKey])) obj[dmgKey] = stacks.map(() => null);
+            if (!Array.isArray(obj[srcKey])) obj[srcKey] = stacks.map(() => null);
+            while (obj[dmgKey].length < stacks.length) obj[dmgKey].push(null);
+            while (obj[srcKey].length < stacks.length) obj[srcKey].push(null);
+            const source = (opts && opts.source) || null;
+            const stackDmg = (opts && typeof opts.dmg === 'number') ? opts.dmg : null;
+            if (source) {
+                const si = obj[srcKey].indexOf(source);
+                if (si >= 0) {   // 같은 출처는 중첩을 쌓지 않고 지속만 갱신 (히드라 독 최대 1중첩)
+                    stacks[si] = Math.max(stacks[si], dur);
+                    obj[dmgKey][si] = stackDmg;
+                    obj[kind + 'Timer'] = Math.max.apply(null, stacks);
+                    return stacks.length;
+                }
+            }
             const now = performance.now();
             const lastKey = '_dp' + kind + 'LastAdd';
             if (stacks.length < 3 && now - (obj[lastKey] || 0) >= 700) {
-                stacks.push(dur);
+                stacks.push(dur); obj[dmgKey].push(stackDmg); obj[srcKey].push(source);
                 obj[lastKey] = now;
+            } else if (!stacks.length) {
+                stacks.push(dur); obj[dmgKey].push(stackDmg); obj[srcKey].push(source);
             } else {
-                if (stacks.length) { const mx = Math.max.apply(null, stacks); stacks[stacks.indexOf(mx)] = Math.max(mx, dur); }
-                else stacks.push(dur);
+                // 재적용 간격 안이거나 최대 중첩이면 같은 출처끼리만 지속을 갱신한다
+                // (히드라 독이 다른 독 중첩을, 다른 독이 히드라 중첩을 늘리지 않게)
+                let ti = -1;
+                for (let i = 0; i < stacks.length; i++) {
+                    if ((obj[srcKey][i] || null) === source && (ti < 0 || stacks[i] > stacks[ti])) ti = i;
+                }
+                if (ti >= 0) stacks[ti] = Math.max(stacks[ti], dur);
                 if (stacks.length >= 3) spawnParticles(obj.x, (obj.y || 0) - 10, kind === 'poison' ? '#a3e635' : '#fb923c', 4, 70);
             }
             obj[kind + 'Timer'] = stacks.length ? Math.max.apply(null, stacks) : 0;
@@ -23432,16 +23458,23 @@
             const key = kind + 'Stacks';
             const stacks = Array.isArray(obj[key]) ? obj[key] : null;
             if (stacks && stacks.length) {
-                for (let i = stacks.length - 1; i >= 0; i--) { stacks[i] -= dt; if (stacks[i] <= 0) stacks.splice(i, 1); }
+                const dmgArr = Array.isArray(obj[key + 'Dmg']) ? obj[key + 'Dmg'] : null;
+                const srcArr = Array.isArray(obj[key + 'Src']) ? obj[key + 'Src'] : null;
+                for (let i = stacks.length - 1; i >= 0; i--) { stacks[i] -= dt; if (stacks[i] <= 0) { stacks.splice(i, 1); if (dmgArr) dmgArr.splice(i, 1); if (srcArr) srcArr.splice(i, 1); } }
                 obj[kind + 'Timer'] = stacks.length ? Math.max.apply(null, stacks) : 0;
                 return stacks.length;
             }
             if ((obj[kind + 'Timer'] || 0) > 0) { obj[kind + 'Timer'] = Math.max(0, obj[kind + 'Timer'] - dt); return 1; }
             return 0;
         }
-        function dpApplyPlayerPoison(dur) {
-            dpStatusApply(player, 'poison', dur);
+        function dpApplyPlayerPoison(dur, opts) {
+            dpStatusApply(player, 'poison', dur, opts);
             if (!(player.poisonTickTimer > 0)) player.poisonTickTimer = 0.8;
+        }
+        // BUILD 20261224.21 (Lite v0.2.1) : 히드라 전용 독 — 최대 1중첩, 0.8초마다 2 (기존 독은 3중첩·5 유지)
+        function dpApplyHydraPoison(dur) {
+            dpApplyPlayerPoison(dur, { source: 'hydra', dmg: 2 });
+            player.poisonTickTimer = Math.min(player.poisonTickTimer || 0.8, 0.8);
         }
         function dpApplyEnemyBurn(en, dur, dmg) {
             dpStatusApply(en, 'burn', dur);
@@ -24372,8 +24405,7 @@
             const dmg = Math.max(1, Math.round((en.dmg || 20) * DP_HYDRA_TOXIN_DMG_MUL));
             // 약한 도트 피해 — 피격 무적(0.65초)을 새로 주지 않도록 HP를 직접 깎아 0.5초 주기를 유지한다
             player.hp = Math.max(1, player.hp - dmg);
-            dpApplyPlayerPoison(2.2);
-            player.poisonTickTimer = Math.min(player.poisonTickTimer || 0.8, 0.8);
+            // BUILD 20261224.21 (Lite v0.2.1) : 상시 독 번짐은 중독을 걸지 않는다 (약한 직접 피해만 유지)
             spawnParticles(player.x, player.y, '#a3e635', 6, 90);
             addFloatingText(player.x, player.y - 34, `☠ 독 번짐! -${dmg}`, '#a3e635');
             try { updateHUD(); } catch (e) { dpWarn(e, 'dpHydraToxinTick'); }
@@ -28925,7 +28957,9 @@
                 player.poisonTickTimer -= dt;
                 if (player.poisonTickTimer <= 0 && poisonStacksNow > 0) {
                     player.poisonTickTimer = 0.8;
-                    const pd = player.poisonDmg * poisonStacksNow;
+                    const pd = (Array.isArray(player.poisonStacksDmg) && player.poisonStacksDmg.length)
+                        ? player.poisonStacksDmg.reduce((a, d) => a + (typeof d === 'number' ? d : player.poisonDmg), 0)
+                        : player.poisonDmg * poisonStacksNow;
                     player.hp = Math.max(1, player.hp - pd);
                     spawnParticles(player.x, player.y, '#a3e635', 5, 80);
                     addFloatingText(player.x, player.y - 24, `☠️ -${pd} 독${poisonStacksNow > 1 ? ' ×' + poisonStacksNow : ''}`, '#a3e635');
@@ -29343,8 +29377,9 @@
                     screenShake = Math.max(screenShake, 8);
                     if (Math.hypot(player.x - fb.targetX, player.y - fb.targetY) <= fb.blastRadius + 10) {
                         if (fb.applyPoison) {
-                            dpApplyPlayerPoison(4.5);
-                            player.poisonTickTimer = Math.min(player.poisonTickTimer || 0.8, 0.8);
+                            // BUILD 20261224.21 (Lite v0.2.1) : 히드라 독덩이 중독 4.5초 → 2.0초, 히드라 전용 독(1중첩·틱 2)
+                            if (fb.isHydraPoison) dpApplyHydraPoison(2.0);
+                            else { dpApplyPlayerPoison(4.5); player.poisonTickTimer = Math.min(player.poisonTickTimer || 0.8, 0.8); }
                             addFloatingText(player.x, player.y - 38, '☠️ 맹독 중독!', '#c084fc');
                         }
                         const hpBeforeBurn = player.hp;
@@ -29357,11 +29392,12 @@
                     const isPoisonPool = !!fb.isHydraPoison;
                     lingeringPools.push({
                         kind: isPoisonPool ? 'poison' : 'fire',
+                        ownerType: isPoisonPool ? 'hydra' : null,   // BUILD 20261224.21 : 히드라 장판만 너프 규칙 적용
                         x: fb.targetX,
                         y: fb.targetY,
                         radius: fb.blastRadius,
-                        life: isPoisonPool ? 3.0 : 2.35,
-                        maxLife: isPoisonPool ? 3.0 : 2.35,
+                        life: isPoisonPool ? 1.8 : 2.35,   // BUILD 20261224.21 : 독덩이 장판 지속 3.0 → 1.8초
+                        maxLife: isPoisonPool ? 1.8 : 2.35,
                         dmg: isPoisonPool ? Math.max(1, Math.round(fb.dmg * 0.02)) : Math.max(4, Math.round(fb.dmg * 0.32)),   // v3.6.10 (3차) : 히드라 착탄 독 웅덩이 0.08 → 0.02 (최소 1 · 틱 주기 1.0초 유지)
                         tickTimer: 0.25,
                         bubbleAccum: 0,
@@ -29409,7 +29445,10 @@
 
                 // 장판 위 플레이어 도트 피해 & 중독 갱신
                 if (Math.hypot(player.x - pool.x, player.y - pool.y) <= pool.radius + 10) {
-                    if (pool.kind === 'poison') {
+                    const isHydraPool = pool.kind === 'poison' && pool.ownerType === 'hydra';
+                    // BUILD 20261224.21 (Lite v0.2.1) : 히드라 장판은 매 프레임 중독을 갱신하지 않는다.
+                    //   장판 틱 피해가 들어갈 때만 1.5초 히드라 독을 건다. 키메라 등 다른 독 장판은 기존 그대로.
+                    if (pool.kind === 'poison' && !isHydraPool) {
                         dpApplyPlayerPoison(3.6);
                         player.poisonTickTimer = Math.min(player.poisonTickTimer || 0.8, 0.8);
                     }
@@ -29417,6 +29456,7 @@
                         pool.tickTimer = pool.kind === 'poison' ? 1.0 : 0.45;   // v3.6.10 : 독 웅덩이는 1.0초마다 · 용암은 0.45초마다
                         if (player.invuln <= 0) {
                             damagePlayer(pool.dmg, pool.x, pool.y);
+                            if (isHydraPool) dpApplyHydraPoison(1.5);
                             if (pool.kind === 'poison') {
                                 addFloatingText(player.x, player.y - 34, '☠️ 독 웅덩이!', '#c084fc');
                             } else {
@@ -30679,17 +30719,8 @@
                     updateDemonMobAI(en, worldDt, dist, dx, dy, spd);
                 } else if (en.type === 'hydra') {
                     const rate = (en.slowTimer > 0 ? 0.6 : 1) * getBossRushPatternRate(en);
-                    // 발밑 초록 오라 독 판정 — 그림 타원(rx, ry=0.62rx)과 같은 범위
-                    {
-                        const aRx = Math.max(118, (en.radius || 70) * 1.95);
-                        const adx = (player.x - en.x) / aRx;
-                        const ady = (player.y - (en.y + (en.scale || 9) * 3.4)) / (aRx * 0.62);
-                        if (adx * adx + ady * ady <= 1) {
-                            // 넉백·경직·직접 피해 없이 독만 건다
-                            dpApplyPlayerPoison(3.6);
-                            player.poisonTickTimer = Math.min(player.poisonTickTimer || 0.8, 0.8);
-                        }
-                    }
+                    // BUILD 20261224.21 (Lite v0.2.1) : 발밑 오라는 위치 압박·연출만 남기고 중독을 걸지 않는다.
+                    //   (기존에는 오라 안에 붙어 있으면 매 프레임 중독이 갱신돼 3중첩이 상시 유지됐다)
                     en.hydraPhase += worldDt * 4.5 * rate;
                     // 머리 뻗기 부드러운 복귀 기본값
                     if (en.hydraState !== 'stretch_strike') {
@@ -30789,8 +30820,8 @@
                                 elapsed: 0,
                                 duration: flightTime,
                                 peakHeight: 140 + Math.min(90, dist * 0.18),
-                                blastRadius: 94,
-                                dmg: Math.round(en.dmg * 0.9),
+                                blastRadius: 78,   // BUILD 20261224.21 (Lite v0.2.1) : 독덩이 착탄 반경 94 → 78
+                                dmg: Math.round(en.dmg * 0.65),   // BUILD 20261224.21 : 독덩이 직접 피해 0.90 → 0.65배
                                 isHydraPoison: true,
                                 applyPoison: true
                             });
@@ -30887,20 +30918,23 @@
                                 spawnParticles(mo.x, mo.y, '#c084fc', 1, 40);
                             }
                         }
-                        // 독 늪을 줄기 아래에 남긴다 (2.5초) — 줄기 사이 빈 틈으로 빠져나가거나 뒤로 도망
+                        // BUILD 20261224.21 (Lite v0.2.1) : 브레스 장판 너프 — 0.3초마다 6개 → 0.45초마다 3개
+                        //   (가까운 자리 150px와 먼 자리 285px를 번갈아 깔아 두 거리 모두 남긴다),
+                        //   반경 50 → 42px, 지속 2.5 → 1.6초, 직접 피해 0.18 → 0.08배
                         en.hydraBreathPoolT = (en.hydraBreathPoolT || 0) - worldDt * rate;
                         if (en.hydraBreathPoolT <= 0) {
-                            en.hydraBreathPoolT = 0.3;
+                            en.hydraBreathPoolT = 0.45;
+                            en.hydraBreathPoolAlt = !en.hydraBreathPoolAlt;
+                            const poolRr = en.hydraBreathPoolAlt ? 150 : 285;
                             for (let s = 0; s < 3; s++) {
                                 const a = streamAngs[s];
-                                [150, 285].forEach((rr) => {
-                                    const px = Math.max(30, Math.min(WORLD_WIDTH - 30, en.x + Math.cos(a) * rr));
-                                    const py = Math.max(30, Math.min(WORLD_HEIGHT - 30, en.y + Math.sin(a) * rr * 0.9));
-                                    spawnBossPool('poison', px, py, 50, 2.5, 0.18, en);
-                                });
+                                const px = Math.max(30, Math.min(WORLD_WIDTH - 30, en.x + Math.cos(a) * poolRr));
+                                const py = Math.max(30, Math.min(WORLD_HEIGHT - 30, en.y + Math.sin(a) * poolRr * 0.9));
+                                spawnBossPool('poison', px, py, 42, 1.6, 0.08, en);
                             }
                         }
-                        // 줄기 판정 — 닿아 있으면 0.28초 간격으로 독 피해
+                        // BUILD 20261224.21 (Lite v0.2.1) : 브레스 판정 간격 0.28 → 0.50초, 직접 피해 0.34 → 0.22배,
+                        //   중독 3.0 → 1.6초 히드라 전용 독(1중첩·틱 2)
                         en.hydraBreathCd = Math.max(0, (en.hydraBreathCd || 0) - worldDt);
                         if (en.hydraBreathCd <= 0) {
                             {
@@ -30911,13 +30945,10 @@
                                         en.x + Math.cos(a) * REACH, en.y - 16 + Math.sin(a) * REACH * 0.92) <= 34) { hitStream = true; break; }
                                 }
                                 if (hitStream) {
-                                    en.hydraBreathCd = 0.28;
+                                    en.hydraBreathCd = 0.50;
                                     const hpB = player.hp;
-                                    damagePlayer(Math.max(1, Math.round(en.dmg * 0.34)), en.x, en.y);
-                                    if (player.hp < hpB) {
-                                        dpApplyPlayerPoison(3.0);
-                                        player.poisonTickTimer = Math.min(player.poisonTickTimer || 0.8, 0.8);
-                                    }
+                                    damagePlayer(Math.max(1, Math.round(en.dmg * 0.22)), en.x, en.y);
+                                    if (player.hp < hpB) dpApplyHydraPoison(1.6);
                                 }
                             }
                         }
@@ -48001,8 +48032,8 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
 (function () {
   'use strict';
 
-  var LITE_VERSION = 'v0.2.0';
-  var LITE_BUILD = '20261224.20';
+  var LITE_VERSION = 'v0.2.1';   // BUILD 20261224.21 : 히드라 독 너프 버전업
+  var LITE_BUILD = '20261224.21';
   var COMBO_WINDOW_MS_CFG = 2000; // BUILD 20261224.2: 3.0s → 2.0s combo window
   var LITE_BADGE = 'LITE ' + LITE_VERSION + ' · BUILD ' + LITE_BUILD;
   var FULL_GAME_URL = 'https://rarics-cloud.github.io/DungeonParticle/';
