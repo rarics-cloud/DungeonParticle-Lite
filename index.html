@@ -75625,7 +75625,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   box-shadow: 0 0 12px rgba(56, 189, 248, 0.6);
 }
 #lite-topbar {
-  position: absolute; top: 0; left: 0; right: 0; height: 32px; box-sizing: border-box;
+  position: absolute; top: 0; left: 0; right: 0; height: 32px; box-sizing: border-box; z-index: 30;
   display: flex; align-items: center; gap: 5px; padding: 3px 6px;
   padding-top: max(3px, env(safe-area-inset-top, 0px));
 }
@@ -75656,7 +75656,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
 #lite-hud.br #lite-topinfo { visibility: hidden; }
 
 #lite-actions {
-  position: absolute; right: 14px; bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  position: absolute; right: 14px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 30;
   display: flex; align-items: flex-end; gap: 14px; pointer-events: none;
 }
 #lite-potbtn {
@@ -75965,7 +75965,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
         '<span class="lobby-copy"><span class="lobby-name">도감</span><span class="lobby-desc">적(일반·보스) · 장비 · 스킬 유형</span></span></button>' +
       '<button type="button" class="lobby-btn" data-lobby="shop" onclick="lobbyOpenShop()">' +
         '<span class="lobby-icon"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-pack"/></svg></span>' +
-        '<span class="lobby-copy"><span class="lobby-name">상점</span><span class="lobby-desc">골드로 장비·포션 구매 · 산 장비는 출전 장비로 자동 장착</span></span></button>' +
+        '<span class="lobby-copy"><span class="lobby-name">상점</span><span class="lobby-desc">골드로 장비 · 포션 구매</span></span></button>' +
       '<button type="button" class="lobby-btn" data-lobby="options" onclick="lobbyOpenOptions()">' +
         '<span class="lobby-icon"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-gear"/></svg></span>' +
         '<span class="lobby-copy"><span class="lobby-name">옵션</span><span class="lobby-desc">키 설정 · 화면 시야 · 소리 · 전체화면</span></span></button>' +
@@ -76060,6 +76060,10 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
       var m = c.dataset.mode;
       if (m !== 'horde' && m !== 'boss_rush') c.remove();
     });
+    var brCard = ov.querySelector('.mode-card[data-mode="boss_rush"]');
+    if (brCard) {
+      brCard.innerHTML = brCard.innerHTML.replace('보스 러시', '보스러시').replace('투기장 연속 보스전 · 층마다 Lv+2 · 난이도 선택', '10보스 랜덤 순서 · 노말 난이도 · 타임어택');
+    }
     var box = ov.querySelector('.pixel-dialog-box');
     if (!box) return;
     var sel = $('lite-type-select');
