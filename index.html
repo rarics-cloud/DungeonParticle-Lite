@@ -75759,6 +75759,44 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
 #inventory-modal, #menu-modal, #adv-shop-modal, #horde-shop-modal { align-items: center; justify-content: center; display: flex; }
 #inventory-modal.hidden, #menu-modal.hidden, #adv-shop-modal.hidden, #horde-shop-modal.hidden { display: none !important; }
 
+/* ============================================================================
+   BUILD 20261224.4 — lower thumb-zone lobby/mode-select + always-visible resting joystick
+   ============================================================================ */
+/* 1) 로비·모드 선택 메뉴를 세로 화면 중간 아래(엄지 존)로 내려 한 손으로 바로 닿게 */
+#lobby-overlay, #mode-select-overlay {
+  justify-content: flex-end !important;
+  padding-bottom: calc(13vh + env(safe-area-inset-bottom, 0px)) !important;
+  padding-top: 8vh !important;
+}
+#lobby-overlay .lobby-box, #mode-select-overlay .pixel-dialog-box { margin: 0 auto !important; }
+/* 2) 게임 시작과 동시에 컨트롤러 UI 기본 표시 — 이동 조이스틱을 휴식 위치에 항상 보여 준다
+      (터치하는 곳 어디든 그 자리로 따라오는 동적 조이스틱은 그대로) */
+#lite-joy {
+  display: block;
+  left: 82px;
+  top: calc(100% - 108px - env(safe-area-inset-bottom, 0px));
+  opacity: 0.82;
+}
+#lite-joy.resting { opacity: 0.58; border-style: dashed; }
+#lite-joy.resting #lite-joy-knob { background: rgba(56, 189, 248, 0.34); }
+/* 3) 모드 선택 — 서바이벌 · 보스러시 가로 2열 카드 + 그 아래 전체 폭 뒤로가기 */
+#lite-mode-row { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 8px !important; align-items: stretch; }
+#lite-mode-row .mode-card {
+  flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  gap: 6px; padding: 11px 6px 10px; min-height: 104px; width: 100%;
+}
+#lite-mode-row .mode-card:hover, #lite-mode-row .mode-card.selected { transform: translateY(-1px); }
+#lite-mode-row .mode-card > div:last-child { min-width: 0; }
+#lite-mode-row .mode-card .px-icon-wrap { margin: 0 auto; }
+#lite-mode-back-wrap { margin-top: 10px; display: flex; }
+#lite-mode-back-wrap #mode-select-back {
+  width: 100% !important; box-sizing: border-box !important; padding: 11px 8px !important; text-align: center !important;
+  font-size: 12px !important; font-weight: 900 !important; letter-spacing: 0.04em !important; line-height: 1.2 !important;
+  background: #26364a !important; border: 2px solid #718096 !important; color: #dbe6f4 !important; cursor: pointer !important;
+  box-shadow: inset 0 0 0 2px #0b111b, 2px 2px 0 #090d14 !important; touch-action: manipulation;
+}
+#lite-mode-back-wrap #mode-select-back:active { transform: translateY(1px); background: #33465e; }
+
 </style>
 <!-- ============================================================================
      DUNGEON PARTICLE LITE v0.2.0 — portrait one-hand layer markup (overlay on the real v3.8.0 engine)
@@ -75769,7 +75807,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   <div id="lite-topbar">
     <button type="button" id="lite-menu-btn" class="lite-hbtn" aria-label="일시정지 메뉴" onclick="liteOpenPause()"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-gear"/></svg></button>
     <button type="button" id="lite-inv-btn" class="lite-hbtn" aria-label="인벤토리" onclick="liteOpenInventoryQuick()"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-pack"/></svg></button>
-    <div id="lite-topinfo"><span id="lite-mode-tag">호드</span><span id="lite-stat-text">WAVE 1 · 처치 0</span></div>
+    <div id="lite-topinfo"><span id="lite-mode-tag">서바이벌</span><span id="lite-stat-text">WAVE 1 · 처치 0</span></div>
     <div id="lite-lv-chip">Lv.<span id="lite-lv-num">1</span></div>
   </div>
   <div id="lite-xpbar"><i id="lite-xpfill"></i></div>
@@ -75802,7 +75840,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   'use strict';
 
   var LITE_VERSION = 'v0.2.0';
-  var LITE_BUILD = '20261224.3';
+  var LITE_BUILD = '20261224.4';
   var COMBO_WINDOW_MS_CFG = 2000; // BUILD 20261224.2: 3.0s → 2.0s combo window
   var LITE_BADGE = 'LITE ' + LITE_VERSION + ' · BUILD ' + LITE_BUILD;
   var FULL_GAME_URL = 'https://rarics-cloud.github.io/DungeonParticle/';
@@ -75811,6 +75849,24 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   var CD_SHORT_MS = 2900;
   var CD_LONG_MS = 6000;
   var SPIN_MAX_MS = 2800;
+
+  /* BUILD 20261224.4 — 한 손 컨트롤 보정 · 초반 난이도 완화 · 조이스틱 감도 */
+  var LITE_CAM_VIEW_W = 600;               // 세로 카메라 가로 시야 520px → 600px
+  var LITE_CAM_ZOOM_MIN = 0.60;
+  var LITE_DASH_SPEED_MUL = 1.22;          // 회피 이동거리 ×1.22 (680 → 829.6 px/s, 0.16s = 108.8 → 132.7px)
+  var LITE_DASH_IFRAME_EXTRA = 0.04;       // 회피 무적 0.18 → 0.22초
+  var LITE_JUSTDODGE_WINDOW_EXTRA = 0.04;  // 저스트 회피 판정 창 0.26 → 0.30초
+  var LITE_JUSTDODGE_INVULN_EXTRA = 0.04;  // 저스트 회피 무적 0.48 → 0.52초
+  var LITE_JUSTDODGE_STAM_BONUS = 8;       // 저스트 회피 추가 스태미너 페이백 (+8)
+  var LITE_JUSTDODGE_CD_CUT = 0.10;        // 저스트 회피 재발동 쿨 0.85 → 0.75초
+  var LITE_STAM_REGEN_MUL = 1.18;          // 스태미나 자연 회복 +18% (23.2 → 27.4/s)
+  var LITE_DASH_STAM_DELAY_CUT = 0.08;     // 회피 후 회복 지연 0.25 → 0.17초
+  var LITE_HORDE_EARLY_SPEED = [0.82, 0.88, 0.94]; // 웨이브 1·2·3 적 이속 배율(1웨이브 -18%) → 4웨이브부터 1.0 (몹 수는 그대로 32)
+  var JOY_DEADZONE = 6;                    // 조이스틱 데드존(px) — 손가락 미세 떨림 무시
+  var JOY_CURVE = 1.35;                    // 비선형 반응 곡선 (r^1.35: 가까이선 완만, 끝까지 밀면 즉각)
+  var JOY_EASE_TAU = 0.045;                // 입력 벡터 보간 시간상수(초)
+  var LITE_FROST_BREATHER_SEC = 4.0;       // #32943/#32946: 2연속 시전 뒤 쉬는 보너스 쿨다운 2.0 → 4.0 (게임 시간 · 본편 FROST_CD 값은 그대로)
+  var LITE_FROST_BREATHER_SPEED = 0.55;    // #32954/#32961: 브리더 4초 동안 정지하지 않고 0.55배속으로 천천히 플레이어 쪽으로
 
   var LS_TYPE = 'dp_lite_type_v02';
   var LS_WALLET = 'dp_lite_gold_v02';
@@ -75841,6 +75897,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     spinHeld: false, chasing: false,
     prevLv: 0,
     drag: null,
+    joyTarget: { x: 0, y: 0 },
     paused: false,
     wallet: parseInt(lsGet(LS_WALLET, '0'), 10) || 0,
     stock: (function () { try { var o = JSON.parse(lsGet(LS_STOCK, '{"hp":0,"mp":0}')); return { hp: o.hp | 0, mp: o.mp | 0 }; } catch (e) { return { hp: 0, mp: 0 }; } })(),
@@ -75931,11 +75988,108 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   }
   liteInstallMoveWhileAttack();
 
+  /* ---------------------------------------------------------------- BUILD 20261224.4 : 서리여왕 브리더 보호 */
+  // 엔진 시퀀스 디렉터(dpDirAdjustActionCd 'soon')가 서리여왕 frostActionCd 를 0.55 로 깎아
+  // 2연속 시전 뒤 브리더(+4초)가 사실상 사라지던 것을 Lite 에서 막는다 (브리더 중일 때만 바닥값 복원).
+  function liteInstallFrostDirectorGuard() {
+    try {
+      var nativeAdj = window.dpDirAdjustActionCd;
+      if (typeof nativeAdj !== 'function' || nativeAdj.__liteFrostGuard) return;
+      var wrapped = function (en, mode) {
+        var r = nativeAdj.apply(this, arguments);
+        try {
+          if (en && en.isFrostQueen && (en.__liteFrostBreatherT || 0) > 0) {
+            var floorCd = (en.__liteFrostBaseCd || 0) + en.__liteFrostBreatherT;
+            if ((en.frostActionCd || 0) < floorCd) en.frostActionCd = floorCd;
+          }
+        } catch (e) {}
+        return r;
+      };
+      wrapped.__liteFrostGuard = true;
+      window.dpDirAdjustActionCd = wrapped;
+    } catch (e) {}
+  }
+  liteInstallFrostDirectorGuard();
+
+  /* ---------------------------------------------------------------- BUILD 20261224.4 : dodge distance / i-frame / early horde speed */
+  // Lite 전용 회피 보정 — 본편 performDash 가 방금 시작한 대시에만 적용(쿨·스태미나 부족으로 거부된 호출은 그대로).
+  // 대시 속도 ×1.22(이동거리 ×1.22), 무적 0.18 → 0.22초, 저스트 회피 판정 창 0.26 → 0.30초,
+  // 회피 후 스태미나 회복 지연 0.25 → 0.17초.
+  function liteInstallDashBoost() {
+    try {
+      var nativeDash = window.performDash;
+      if (typeof nativeDash !== 'function' || nativeDash.__liteDash) return;
+      var wrapped = function () {
+        var wasIdle = true;
+        try { wasIdle = !!player && (player.dashTimer || 0) <= 0; } catch (e) {}
+        var r = nativeDash.apply(this, arguments);
+        try {
+          if (wasIdle && player && (player.dashTimer || 0) > 0) {
+            player.dashVx *= LITE_DASH_SPEED_MUL;
+            player.dashVy *= LITE_DASH_SPEED_MUL;
+            player.invuln = Math.max(player.invuln || 0, 0.18 + LITE_DASH_IFRAME_EXTRA);
+            player.justDodgeWindow = Math.max(player.justDodgeWindow || 0, 0.26 + LITE_JUSTDODGE_WINDOW_EXTRA);
+            player.staminaRegenDelay = Math.max(0, (player.staminaRegenDelay || 0) - LITE_DASH_STAM_DELAY_CUT);
+          }
+        } catch (e) {}
+        return r;
+      };
+      wrapped.__liteDash = true;
+      window.performDash = wrapped;
+    } catch (e) {}
+  }
+  // 저스트 회피 성공 보상에 여유를 조금 더: 무적 0.48 → 0.52초, 스태미너 +8 추가 페이백(+회복 지연 0), 재발동 쿨 0.85 → 0.75초
+  function liteInstallJustDodgeBoost() {
+    try {
+      var nativeJust = window.tryJustDodge;
+      if (typeof nativeJust !== 'function' || nativeJust.__liteJustDodge) return;
+      var wrapped = function () {
+        var ok = nativeJust.apply(this, arguments);
+        try {
+          if (ok && player) {
+            player.invuln = Math.max(player.invuln || 0, 0.48 + LITE_JUSTDODGE_INVULN_EXTRA);
+            player.stamina = Math.min(player.maxStamina, player.stamina + LITE_JUSTDODGE_STAM_BONUS);
+            player.staminaRegenDelay = 0;
+            player.justDodgeCd = Math.max(0, (player.justDodgeCd || 0) - LITE_JUSTDODGE_CD_CUT);
+          }
+        } catch (e) {}
+        return ok;
+      };
+      wrapped.__liteJustDodge = true;
+      window.tryJustDodge = wrapped;
+    } catch (e) {}
+  }
+  // 호드 초반 이속 완화 — 몹 수(1웨이브 32마리)는 본편 그대로 두고, 웨이브 1~3의 적 이동속도만
+  // 1웨이브 ×0.82(-18%) · 2웨이브 ×0.88(-12%) · 3웨이브 ×0.94(-6%) → 4웨이브부터 ×1.0(본편).
+  function liteInstallEarlyHordeSpeed() {
+    try {
+      var nativeScale = window.applyHordeScaling;
+      if (typeof nativeScale !== 'function' || nativeScale.__liteEarlySpeed) return;
+      var wrapped = function (en) {
+        var r = nativeScale.apply(this, arguments);
+        try {
+          if (en && gameMode === 'horde') {
+            var wv = (typeof wave === 'number') ? wave : 1;
+            var mul = wv <= 3 ? LITE_HORDE_EARLY_SPEED[Math.max(0, wv - 1)] : 1;
+            if (mul < 1) en.speed *= mul;
+          }
+        } catch (e) {}
+        return r;
+      };
+      wrapped.__liteEarlySpeed = true;
+      window.applyHordeScaling = wrapped;
+    } catch (e) {}
+  }
+  liteInstallDashBoost();
+  liteInstallJustDodgeBoost();
+  liteInstallEarlyHordeSpeed();
+
   /* ---------------------------------------------------------------- engine hooks */
   window.getCameraZoom = function () {
-    // portrait camera zoom: keep a steady ~520px-wide world sightline on every phone size
+    // portrait camera zoom: BUILD 20261224.4 — widen horizontal logical view 520px → 600px so incoming
+    // projectiles and charges leave fairer reaction time (390px phone → zoom 0.65, 600px sightline)
     var w = LT.w || (typeof width === 'number' ? width : 390) || 390;
-    return clamp(w / 520, 0.68, 1.05);
+    return clamp(w / LITE_CAM_VIEW_W, LITE_CAM_ZOOM_MIN, 1.05);
   };
   window.getSkillMpCost = function () { return 0; };   // Lite: no MP gate on skills (pure cooldown)
   window.getSpinMpDrain = function () { return 0; };
@@ -76047,7 +76201,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     var heroMarkup = '<span class="lobby-icon lobby-icon-hero"><canvas id="lobby-hero-canvas" class="lobby-hero-canvas" width="30" height="36" aria-hidden="true"></canvas></span>';
     menu.innerHTML =
       '<button type="button" class="lobby-btn selected" data-lobby="start" onclick="lobbyStartGame()">' + heroMarkup +
-        '<span class="lobby-copy"><span class="lobby-name">게임 시작</span><span class="lobby-desc">호드 모드 · 보스러시</span></span></button>' +
+        '<span class="lobby-copy"><span class="lobby-name">게임 시작</span><span class="lobby-desc">서바이벌 · 보스러시</span></span></button>' +
       '<button type="button" class="lobby-btn" data-lobby="codex" onclick="lobbyOpenCodex()">' +
         '<span class="lobby-icon"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-book"/></svg></span>' +
         '<span class="lobby-copy"><span class="lobby-name">도감</span><span class="lobby-desc">적(일반·보스) · 장비 · 스킬 유형</span></span></button>' +
@@ -76144,16 +76298,32 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   function litePrepareModeSelect() {
     var ov = $('mode-select-overlay');
     if (!ov) return;
+    // BUILD 20261224.4 : 서바이벌·보스러시는 가로 2열(#lite-mode-row), 뒤로가기는 그 아래 전체 폭 버튼
+    var firstCard = ov.querySelector('.mode-card');
+    var row = firstCard ? firstCard.parentElement : null;
+    if (row) row.id = 'lite-mode-row';
     ov.querySelectorAll('.mode-card').forEach(function (c) {
       var m = c.dataset.mode;
       if (m !== 'horde' && m !== 'boss_rush') c.remove();
     });
+    var hCard = ov.querySelector('.mode-card[data-mode="horde"]');
+    if (hCard) hCard.innerHTML = hCard.innerHTML.replace('호드 모드', '서바이벌').replace('웨이브 대군 생존전', '웨이브 버티기 · 한 손 생존전');
     var brCard = ov.querySelector('.mode-card[data-mode="boss_rush"]');
     if (brCard) {
-      brCard.innerHTML = brCard.innerHTML.replace('보스 러시', '보스러시').replace('투기장 연속 보스전 · 층마다 Lv+2 · 난이도 선택', '10보스 랜덤 순서 · 노말 난이도 · 타임어택');
+      brCard.innerHTML = brCard.innerHTML.replace('보스 러시', '보스러시').replace('투기장 연속 보스전 · 층마다 Lv+2 · 난이도 선택', '10보스 랜덤 순서 · 노말 · 타임어택');
     }
     var box = ov.querySelector('.pixel-dialog-box');
     if (!box) return;
+    // 스킬 유형·뒤로가기 버튼은 모드 카드 바로 아래(하단 안내 문구 위)에 순서대로 들어간다
+    var hintEl = null;
+    var kids = box.children;
+    for (var ki = 0; ki < kids.length; ki++) {
+      var kc = kids[ki];
+      if (kc.id === 'lite-type-select' || kc.id === 'lite-mode-back-wrap') continue;
+      if (kc.classList && kc.classList.contains('dp-popup-fx')) continue;
+      if (kc.textContent && kc.textContent.indexOf('터치 또는 방향키') >= 0) { hintEl = kc; break; }
+    }
+    if (!hintEl) hintEl = box.querySelector('.dp-popup-fx') || box.lastElementChild;
     var sel = $('lite-type-select');
     if (!sel) {
       sel = document.createElement('div');
@@ -76169,8 +76339,19 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
             + '<span class="sl-desc">' + m.desc + '</span>'
             + '</button>';
         }).join('') + '</div>';
-      var foot = box.lastElementChild;
-      box.insertBefore(sel, foot);
+      box.insertBefore(sel, hintEl);
+    }
+    // ← 뒤로가기: 헤더의 작은 버튼을 모드 카드·스킬 유형 아래의 전체 폭 버튼으로 옮긴다 (기능·id 그대로)
+    var backBtn = $('mode-select-back');
+    if (backBtn) {
+      var backWrap = $('lite-mode-back-wrap');
+      if (!backWrap) {
+        backWrap = document.createElement('div');
+        backWrap.id = 'lite-mode-back-wrap';
+        box.insertBefore(backWrap, hintEl);
+      }
+      if (backBtn.parentElement !== backWrap) backWrap.appendChild(backBtn);
+      if (backBtn.textContent !== '← 뒤로가기') backBtn.textContent = '← 뒤로가기';
     }
     liteRefreshTypeButtons();
   }
@@ -76238,6 +76419,16 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     }
     try { LT.prevLv = player.lv; } catch (e) {}
     try { updateHUD(); } catch (e) {}
+    liteShowHudNow();
+  }
+
+  // BUILD 20261224.4 : 게임 시작과 같은 순간(프레임 대기 없이) 컨트롤러 UI(#lite-hud)를 즉시 표시
+  function liteShowHudNow() {
+    var hud = $('lite-hud'); if (!hud) return;
+    hud.style.display = 'block';
+    hud.setAttribute('aria-hidden', 'false');
+    LT.last = {};
+    try { liteUpdateHudDom(true); } catch (e) {}
   }
 
   /* ---------------------------------------------------------------- skill tree modal → auto level-up */
@@ -76572,7 +76763,9 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
       var br = document.body.getBoundingClientRect();
       drag = { id: e.pointerId, ox: e.clientX, oy: e.clientY, lx: e.clientX, ly: e.clientY, lt: nowMs(), t0: nowMs(), maxSpd: 0, moved: 0, fx: 0, fy: 1 };
       LT.drag = drag;
+      LT.joyTarget.x = 0; LT.joyTarget.y = 0;
       if (joy) {
+        joy.classList.remove('resting');
         joy.style.left = (e.clientX - br.left) + 'px';
         joy.style.top = (e.clientY - br.top) + 'px';
         joy.style.display = 'block';
@@ -76593,11 +76786,13 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
       var od = Math.hypot(ox, oy);
       drag.moved = Math.max(drag.moved, od);
       if (od > 1) { drag.fx = ox / od; drag.fy = oy / od; }
-      var mag = Math.min(1, od / R);
-      if (od > 0.001) { joyVec.x = (ox / od) * mag; joyVec.y = (oy / od) * mag; }
-      else { joyVec.x = 0; joyVec.y = 0; }
+      // BUILD 20261224.4 : 작은 데드존 + 비선형 반응 곡선. joyVec 는 liteFrame 에서 목표값으로 부드럽게 보간된다.
+      var mag = od > 0.001 ? clamp((od - JOY_DEADZONE) / (R - JOY_DEADZONE), 0, 1) : 0;
+      var shaped = Math.pow(mag, JOY_CURVE);
+      if (od > 0.001 && shaped > 0) { LT.joyTarget.x = (ox / od) * shaped; LT.joyTarget.y = (oy / od) * shaped; }
+      else { LT.joyTarget.x = 0; LT.joyTarget.y = 0; }
       if (joy && knob) {
-        var kr = Math.min(R, od);
+        var kr = mag * R;
         knob.style.transform = 'translate(' + ((ox / (od || 1)) * kr).toFixed(1) + 'px,' + ((oy / (od || 1)) * kr).toFixed(1) + 'px)';
       }
     }, { passive: false });
@@ -76609,7 +76804,9 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
       drag = null; LT.drag = null;
       var total = nowMs() - d.t0;
       joyVec.x = 0; joyVec.y = 0;
-      if (joy) joy.style.display = 'none';
+      LT.joyTarget.x = 0; LT.joyTarget.y = 0;
+      if (joy) { joy.classList.add('resting'); joy.style.left = ''; joy.style.top = ''; joy.style.display = ''; }
+      if (knob) knob.style.transform = 'translate(0px,0px)';
       if (cancelled) return;
       if (total <= 300 && d.moved >= 28 && d.maxSpd >= 0.45) liteFlickDash(d.fx, d.fy);
     }
@@ -76688,6 +76885,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     var hud = $('lite-hud');
     if (!hud) return;
     hud.style.display = inRun ? 'block' : 'none';
+    hud.setAttribute('aria-hidden', inRun ? 'false' : 'true');
     if (!inRun) return;
     var d = LT.last;
     var br = (gameMode === 'boss_rush');
@@ -76695,7 +76893,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     var lvTxt = 'Lv.' + (player.lv | 0);
     if (d.lv !== lvTxt) { d.lv = lvTxt; var le = $('lite-lv-num'); if (le) le.textContent = (player.lv | 0); }
     if (!br) {
-      if (d.tag !== '호드') { d.tag = '호드'; var tg = $('lite-mode-tag'); if (tg) tg.textContent = '호드'; }
+      if (d.tag !== '서바이벌') { d.tag = '서바이벌'; var tg = $('lite-mode-tag'); if (tg) tg.textContent = '서바이벌'; }
       var stat = 'WAVE ' + wave + ' · 처치 ' + killCount;
       if (d.stat !== stat) { d.stat = stat; var se = $('lite-stat-text'); if (se) se.textContent = stat; }
       var xs = Math.round(clamp(player.exp / Math.max(1, player.nextExp), 0, 1) * 100) + '%';
@@ -76751,15 +76949,90 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     }
   }
 
+  /* ---------------------------------------------------------------- BUILD 20261224.4 : 서리여왕 브리더 쿨다운 4초 + 천천히 이동 */
+  // 본편 isFrostQueen AI: 2연속 시전(frostChain>=2)을 몰아치고 나면 보너스 브리더 +2.0초를 붙여 쉰다.
+  // Lite 레이어에서만(본편 저장소·FROST_CD 값 무수정) 그 보너스를 +4.0초로 늘리고, 브리더 동안에는
+  // 정지하지 않고 이동속도 0.55배로 플레이어를 천천히 따라오게 한다. (브리더가 끝나거나 다시 시전하면 원래 속도 복원)
+  function liteFrostSlowSpeed(en) {
+    if (en.__liteFrostOrigSpeed == null) en.__liteFrostOrigSpeed = en.speed;
+    var target = en.__liteFrostOrigSpeed * LITE_FROST_BREATHER_SPEED;
+    if (Math.abs(en.speed - target) > 0.001) en.speed = target;
+  }
+  function liteFrostRestoreSpeed(en) {
+    if (en.__liteFrostOrigSpeed == null) return;
+    if (en.speed !== en.__liteFrostOrigSpeed) en.speed = en.__liteFrostOrigSpeed;
+    en.__liteFrostOrigSpeed = null;
+  }
+  function liteTuneFrostQueen(dtL) {
+    if (typeof enemies === 'undefined' || !enemies || !enemies.length) return;
+    for (var i = 0; i < enemies.length; i++) {
+      var en = enemies[i];
+      if (!en || !en.isFrostQueen) continue;
+      if (en.dead || en.hp <= 0) { liteFrostRestoreSpeed(en); continue; }
+      var rate = (en.slowTimer > 0 ? 0.62 : 1) * getBossRushPatternRate(en);
+      if (!(rate > 0)) rate = 1;
+      var fc = en.frostCast;
+      if (fc) {
+        if (fc.__liteChk !== fc) {
+          fc.__liteChk = fc;
+          var planLen = (fc.plan && fc.plan.length) ? fc.plan.length : 1;
+          en.__litePrevCast = fc;
+          // 엔진은 시전 종료 때 frostChain(지금 값 + 이번 plan 수) >= 2 이면 브리더를 붙인다 — 미리 같은 조건을 기록
+          en.__litePrevBreather = ((en.frostChain || 0) + planLen) >= 2;
+        }
+        liteFrostRestoreSpeed(en);
+      } else {
+        var prev = en.__litePrevCast;
+        if (prev) {
+          en.__litePrevCast = null;
+          if (en.__litePrevBreather) {
+            en.__litePrevBreather = false;
+            // 엔진은 방금 frostActionCd = FC.cd + 2.0 으로 설정했다 → Lite 에서는 FC.cd + 4.0 으로 덮는다 (FROST_CD 원본 유지)
+            var baseCd = (typeof prev.cd === 'number' && prev.cd > 0) ? prev.cd : 3.2;
+            en.__liteFrostBaseCd = baseCd;
+            en.frostActionCd = baseCd + LITE_FROST_BREATHER_SEC;
+            en.__liteFrostBreatherT = LITE_FROST_BREATHER_SEC;
+          }
+        }
+        if ((en.__liteFrostBreatherT || 0) > 0) {
+          if (!isPaused) en.__liteFrostBreatherT = Math.max(0, en.__liteFrostBreatherT - dtL * rate);
+          // 시퀀스 디렉터(soon 캡 0.55)가 브리더를 깎지 못하게 바닥값 유지: 남은 브리더 + 기본 쿨
+          var floorCd = (en.__liteFrostBaseCd || 0) + (en.__liteFrostBreatherT || 0);
+          if (en.frostActionCd < floorCd) en.frostActionCd = floorCd;
+          liteFrostSlowSpeed(en);
+        } else {
+          liteFrostRestoreSpeed(en);
+        }
+      }
+    }
+  }
+
   /* ---------------------------------------------------------------- main Lite tick */
   var liteChromeGuardAt = 0;
+  var liteLastTickNow = 0;
   function liteFrame() {
     if (!LT.bootDone) return;
     if (nowMs() - liteChromeGuardAt > 400) { liteChromeGuardAt = nowMs(); liteHideEngineChrome(); }
     if (width !== LT.w || height !== LT.h || canvas.width !== LT.w || canvas.height !== LT.h) applyFrameSize();
     var now = nowMs();
+    var dtL = liteLastTickNow ? Math.min(0.05, Math.max(0, (now - liteLastTickNow) / 1000)) : 0.016;
+    liteLastTickNow = now;
     var inRun = liteInRunSafe();
     if (inRun) {
+      try { liteTuneFrostQueen(dtL); } catch (e) {}
+      if (!isPaused) {
+        // BUILD 20261224.4 : 입력 벡터 보간(부드러운 방향 전환 · 가감속) + 스태미나 자연 회복 +18%
+        if (LT.drag) {
+          var jk = 1 - Math.exp(-dtL / JOY_EASE_TAU);
+          joyVec.x += (LT.joyTarget.x - joyVec.x) * jk;
+          joyVec.y += (LT.joyTarget.y - joyVec.y) * jk;
+          if (Math.abs(joyVec.x) < 0.002) joyVec.x = 0;
+          if (Math.abs(joyVec.y) < 0.002) joyVec.y = 0;
+        }
+        if (player.stamina < player.maxStamina && (player.staminaRegenDelay || 0) <= 0) {
+          player.stamina = Math.min(player.maxStamina, player.stamina + (player.staminaRegen || 0) * (LITE_STAM_REGEN_MUL - 1) * dtL);
+        }
+      }
       if (currentTree !== LT.type && !isPaused) { try { selectSkillTree(LT.type, true); } catch (e) {} }
       if (!isPaused) {
         if (player.mp < player.maxMp) player.mp = player.maxMp;   // MP bypass
@@ -76828,6 +77101,62 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     }
   }
 
+  /* ---------------------------------------------------------------- BUILD 20261224.4 : 표시 문구 '호드' → '서바이벌' */
+  // 모드 id('horde')·함수/변수 이름은 그대로 두고, 화면에 그려지는 텍스트 노드·aria/title 만 바꾼다.
+  // 엔진이 동적으로 만드는 상점·결과·사망·도감·장비 설명까지 MutationObserver 로 빠짐없이 따라간다.
+  function liteLocalizeText(s) {
+    if (!s || s.indexOf('호드') < 0) return s;
+    return s.replace(/호드\s*모드/g, '서바이벌').replace(/호드/g, '서바이벌');
+  }
+  function liteLocalizeNode(root) {
+    try {
+      if (!root) return;
+      if (root.nodeType === 3) {
+        var pn = root.parentNode;
+        if (pn && (pn.tagName === 'SCRIPT' || pn.tagName === 'STYLE')) return;
+        if (root.nodeValue && root.nodeValue.indexOf('호드') >= 0) root.nodeValue = liteLocalizeText(root.nodeValue);
+        return;
+      }
+      if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
+      if (root.nodeType === 1 && (root.tagName === 'SCRIPT' || root.tagName === 'STYLE')) return;
+      var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+      var n;
+      while ((n = walker.nextNode())) {
+        var p = n.parentNode;
+        if (p && (p.tagName === 'SCRIPT' || p.tagName === 'STYLE')) continue;
+        if (n.nodeValue && n.nodeValue.indexOf('호드') >= 0) n.nodeValue = liteLocalizeText(n.nodeValue);
+      }
+      var els = root.querySelectorAll ? root.querySelectorAll('[aria-label],[title],[placeholder]') : [];
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        for (var a = 0; a < 3; a++) {
+          var attr = ['aria-label', 'title', 'placeholder'][a];
+          var val = el.getAttribute(attr);
+          if (val && val.indexOf('호드') >= 0) el.setAttribute(attr, liteLocalizeText(val));
+        }
+      }
+    } catch (e) {}
+  }
+  function liteInstallSurvivalRename() {
+    try {
+      liteLocalizeNode(document.body);
+      var mo = new MutationObserver(function (muts) {
+        for (var i = 0; i < muts.length; i++) {
+          var m = muts[i];
+          if (m.type === 'characterData') liteLocalizeNode(m.target);
+          else if (m.type === 'childList') {
+            for (var k = 0; k < m.addedNodes.length; k++) liteLocalizeNode(m.addedNodes[k]);
+          } else if (m.type === 'attributes') {
+            var el = m.target;
+            var val = el && el.getAttribute ? el.getAttribute(m.attributeName) : null;
+            if (val && val.indexOf('호드') >= 0) el.setAttribute(m.attributeName, liteLocalizeText(val));
+          }
+        }
+      });
+      mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-label', 'title', 'placeholder'] });
+    } catch (e) {}
+  }
+
   /* ---------------------------------------------------------------- boot */
   function boot() {
     applyFrameSize();
@@ -76835,6 +77164,8 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
     window.addEventListener('orientationchange', function () { setTimeout(applyFrameSize, 80); });
     try { liteDecorateTitle(); syncTitleBuildBadge(); } catch (e) {}
     try { bindInput(); } catch (e) { console.warn('[lite] input', e); }
+    try { var j0 = $('lite-joy'); if (j0) j0.classList.add('resting'); } catch (e) {}
+    try { liteInstallSurvivalRename(); } catch (e) {}
     try { liteHideEngineChrome(); } catch (e) {}
     document.addEventListener('touchstart', function () { setTimeout(liteHideEngineChrome, 0); }, { passive: true, capture: true });
     LT.bootDone = true;
@@ -76843,6 +77174,17 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
 
   /* ---------------------------------------------------------------- diagnostic hook (read + same native Lite triggers; no gameplay logic) */
   window.__lite = {
+    tune: {
+      camViewW: LITE_CAM_VIEW_W, camZoomMin: LITE_CAM_ZOOM_MIN,
+      dashSpeedMul: LITE_DASH_SPEED_MUL, dashIframeExtra: LITE_DASH_IFRAME_EXTRA,
+      justDodgeWindowExtra: LITE_JUSTDODGE_WINDOW_EXTRA, justDodgeInvulnExtra: LITE_JUSTDODGE_INVULN_EXTRA,
+      justDodgeStamBonus: LITE_JUSTDODGE_STAM_BONUS, justDodgeCdCut: LITE_JUSTDODGE_CD_CUT,
+      stamRegenMul: LITE_STAM_REGEN_MUL, dashStamDelayCut: LITE_DASH_STAM_DELAY_CUT,
+      hordeEarlySpeed: LITE_HORDE_EARLY_SPEED,
+      joyDeadzone: JOY_DEADZONE, joyCurve: JOY_CURVE, joyEaseTau: JOY_EASE_TAU, frostBreatherSec: LITE_FROST_BREATHER_SEC, frostBreatherSpeed: LITE_FROST_BREATHER_SPEED,
+      dashDistancePxIdle: Math.round(680 * LITE_DASH_SPEED_MUL * 0.16),
+      camZoomAt390: +clamp(390 / LITE_CAM_VIEW_W, LITE_CAM_ZOOM_MIN, 1.05).toFixed(3)
+    },
     down: function () { liteSkillDown(); },
     up: function () { liteSkillUp(); },
     dash: function (dx, dy) { liteFlickDash(typeof dx === 'number' ? dx : 0, typeof dy === 'number' ? dy : -1); },
