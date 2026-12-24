@@ -3198,17 +3198,22 @@
         //   카메라를 더 내릴 수 있게 허용해, 끝까지 내려가도 캐릭터가 조이스틱 위로 올라온다.
         //   오버스캔 150/110 은 '화면 픽셀' 기준이라 카메라 좌표(월드)로는 줌으로 나눠 환산한다.
         const LITE_CAMERA_ANCHOR_Y = 0.42;
+        // BUILD 20261224.14 — 호드모드식 하단 오버스캔: 맵 맨 아래에서도 카메라가 경계를
+        //   화면 150px 더 넘어 내려가, 캐릭터가 하단 조이스틱·스킬 버튼 존(화면 76~77%)까지
+        //   처지지 않고 58~59% 지점에서 멈춘다. 세로 화면에서만 적용한다.
+        const LITE_CAMERA_BOTTOM_OVERSCAN_Y = 150;
         function updateCameraFollow(viewW, viewH, camUp, focusX, focusY, focusK) {
             const os = cameraOverscan();
             const z = (viewW > 0 && width > 0) ? (width / viewW) : 1;
             const osX = os.x / z, osY = os.y / z;
+            const bottomOsY = (height > width) ? (LITE_CAMERA_BOTTOM_OVERSCAN_Y / z) : 0;
             const k = Math.max(0, Math.min(1, focusK || 0));
             const cx = player.x + ((focusX != null ? focusX : player.x) - player.x) * k;
             const cy = (player.y - (camUp || 0) * (1 - k)) + ((focusY != null ? focusY : player.y) - player.y) * k;
             camera.x = clampCameraAxis(cx - viewW / 2, viewW, WORLD_WIDTH, osX);
             const anchorShift = viewH * (0.5 - LITE_CAMERA_ANCHOR_Y);
             const minCamY = viewH >= WORLD_HEIGHT ? (WORLD_HEIGHT - viewH) : -osY;
-            const maxCamY = viewH >= WORLD_HEIGHT ? 0 : (WORLD_HEIGHT - viewH + osY + anchorShift);
+            const maxCamY = (viewH >= WORLD_HEIGHT ? 0 : (WORLD_HEIGHT - viewH + osY + anchorShift)) + bottomOsY;
             camera.y = Math.max(minCamY, Math.min(maxCamY, cy - viewH * LITE_CAMERA_ANCHOR_Y));
             return camera;
         }
@@ -48735,7 +48740,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   'use strict';
 
   var LITE_VERSION = 'v0.2.0';
-  var LITE_BUILD = '20261224.13';
+  var LITE_BUILD = '20261224.14';
   var COMBO_WINDOW_MS_CFG = 2000; // BUILD 20261224.2: 3.0s → 2.0s combo window
   var LITE_BADGE = 'LITE ' + LITE_VERSION + ' · BUILD ' + LITE_BUILD;
   var FULL_GAME_URL = 'https://rarics-cloud.github.io/DungeonParticle/';
