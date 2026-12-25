@@ -2617,7 +2617,7 @@
                     <span class="lobby-icon"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-gear"/></svg></span>
                     <span class="lobby-copy">
                         <span class="lobby-name">옵션</span>
-                        <span class="lobby-desc">키 설정 · 화면 시야 · 전체화면 · 소리</span>
+                        <span class="lobby-desc">키 설정 · 전체화면 · 소리</span>
                     </span>
                 </button>
                 <button type="button" class="lobby-btn" data-lobby="titles" onclick="lobbyOpenTitles()">
@@ -2807,7 +2807,7 @@
                     <span class="menu-hub-icon"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-monitor"/></svg></span>
                     <span>
                         <span class="menu-hub-title">디스플레이</span>
-                        <span class="menu-hub-desc" style="display:block">화면 시야(카메라 줌) · 전체화면 · 세로모드</span>
+                        <span class="menu-hub-desc" style="display:block">전체화면 · 세로모드 · 소리</span>
                     </span>
                 </button>
                 <button type="button" class="menu-hub-btn" onclick="openMenuPanel('combat')">
@@ -2843,6 +2843,13 @@
                     <span>
                         <span class="menu-hub-title">타이틀로</span>
                         <span class="menu-hub-desc" style="display:block">타이틀 화면으로 돌아갑니다</span>
+                    </span>
+                </button>
+                <button type="button" class="menu-hub-btn" id="menu-hub-tutorial" onclick="liteTutReplayFromOptions()">
+                    <span class="menu-hub-icon"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-book"/></svg></span>
+                    <span>
+                        <span class="menu-hub-title">튜토리얼 다시 보기</span>
+                        <span class="menu-hub-desc" style="display:block">이동 · 자동 평타 · 회피 · 저스트 회피 · 스킬 연계 · 물약 6단계</span>
                     </span>
                 </button>
                 <button type="button" class="menu-hub-btn" onclick="closeMenuModal()">
@@ -2883,18 +2890,6 @@
                 <div class="menu-panel-head">
                     <span class="menu-panel-title"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-monitor"/></svg>디스플레이</span>
                     <button type="button" class="menu-back-btn" onclick="closeMenuPanel()">← 메뉴</button>
-                </div>
-                <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-800/70 border border-slate-700 rounded-lg px-3 py-2">
-                    <div>
-                        <div class="text-xs font-black text-cyan-300 dp-inline-ico"><span class="dp-row-ico"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-zoom"/></svg></span>화면 시야 (카메라 줌)</div>
-                        <div class="text-[10px] text-slate-400">자동 모드에서는 모바일 화면을 넓게 줌 아웃해 보여줍니다.</div>
-                    </div>
-                    <div class="flex gap-1 shrink-0">
-                        <button onclick="setViewZoomMode('auto')" id="zoom-mode-auto" class="px-2 py-1 rounded text-[11px] font-black border bg-cyan-600 text-white border-cyan-400">자동</button>
-                        <button onclick="setViewZoomMode('normal')" id="zoom-mode-normal" class="px-2 py-1 rounded text-[11px] font-black border bg-slate-900 text-slate-300 border-slate-600">기본</button>
-                        <button onclick="setViewZoomMode('wide')" id="zoom-mode-wide" class="px-2 py-1 rounded text-[11px] font-black border bg-slate-900 text-slate-300 border-slate-600">넓게</button>
-                        <button onclick="setViewZoomMode('ultrawide')" id="zoom-mode-ultrawide" class="px-2 py-1 rounded text-[11px] font-black border bg-slate-900 text-slate-300 border-slate-600">더 넓게</button>
-                    </div>
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-800/70 border border-slate-700 rounded-lg px-3 py-2">
                     <div>
@@ -35543,7 +35538,7 @@
                 // v3.6.7 : 보스는 평상시 정지·추격 중 몸통 접촉 피해가 없다 — 실제 돌진 공격(chimeraLungeTimer·히드라 dash1/2)
                 //           일 때만 접촉 피해·저스트 회피가 성립한다. 몸에 닿아도 HP 가 깎이지 않게 막는다.
                 const bossBodyContactOk = !en.isBoss || dpEnemyContactIsAttack(en);
-                if (bossBodyContactOk && !confused && !feared && !en.isTreasureGoblin && !en.isAnemone && !en.tutSwing && !en.abyssNova && !en.abyssHidden && !en.burrowed && !en.dkWallBody && !(en.isScorpionKing && en.sk2State === 'vortex') && Math.hypot(player.x - en.x, player.y - en.y) < en.radius + 16) {
+                if (bossBodyContactOk && !en.liteTutDummy && !confused && !feared && !en.isTreasureGoblin && !en.isAnemone && !en.tutSwing && !en.abyssNova && !en.abyssHidden && !en.burrowed && !en.dkWallBody && !(en.isScorpionKing && en.sk2State === 'vortex') && Math.hypot(player.x - en.x, player.y - en.y) < en.radius + 16) {
                     // v3.6.0 : 몸통 접촉 판정은 dpEnemyBodyContact 한 곳으로 모았다 (단순 부딪힘은 저스트 회피 제외)
                     dpEnemyBodyContact(en);
                 }
@@ -35790,7 +35785,7 @@
             try { dpSeparateEnemies(); } catch (e) { dpWarn(e, 'catch'); }
 
             // v3.6.10 (증원 개편) : 호드 연속 증원 — 빈자리가 생기면 0.2초마다 최대 10마리씩 대기 물량에서 이어서 내보낸다
-            if (gameMode === 'horde' && !isPaused && !hordeGameOver && !hordeVictory && !hordeRestActive) {
+            if (gameMode === 'horde' && !isPaused && !hordeGameOver && !hordeVictory && !hordeRestActive && !window.LITE_TUT_ACTIVE) {
                 if (hordePendingSpawns.length > 0) {
                     hordeSpawnPulseTimer -= dt;
                     if (hordeSpawnPulseTimer <= 0) {
@@ -35803,7 +35798,7 @@
             }
 
             // v3.6.10 (증원 개편) : 웨이브 클리어는 대기 물량(hordePendingSpawns)까지 모두 소진·처치된 뒤에만
-            if (gameMode === 'horde' && enemies.length === 0 && hordePendingSpawns.length === 0 && !hordeGameOver && !hordeVictory && !isPaused) {
+            if (gameMode === 'horde' && enemies.length === 0 && hordePendingSpawns.length === 0 && !hordeGameOver && !hordeVictory && !isPaused && !window.LITE_TUT_ACTIVE) {
                 if (wave >= 40) { showHordeVictory(); return; }
                 if (!hordeRestActive) {
                     // v3.2.0 : 웨이브를 밀면 바로 다음 웨이브가 아니라 정비 휴식 시간을 준다
@@ -37851,6 +37846,8 @@
                 ctx.restore();
             };
             const drawOneEnemy = (en) => {
+                // [LITE BUILD 20261225.2] 6단계 튜토리얼 훈련용 허수아비 — 전용 픽셀 도트(밀짚 삿갓 + 나무 기둥)
+                if (en.liteTutDummy) { try { dpLiteTutDrawDummy(en); } catch (e) { dpWarn(e, 'dpLiteTutDrawDummy'); } return; }
                 // v3.3.21 : 공허 은신 중인 군주 본체는 스프라이트·그림자·머리 위 HP바·전조 일체 그리지 않는다
                 //   (상단 보스 HP 바는 updateBossHpBar 가 따로 그리므로 그대로 유지된다)
                 if (en.abyssHidden) return;
@@ -47923,6 +47920,8 @@
 /* ============================================================================
    DUNGEON PARTICLE LITE v0.2.0 — portrait one-hand layer (overlay on real v3.8.0 engine)
    ============================================================================ */
+/* BUILD 20261225.2 : 상단 노치·펀치홀 안전 여백 — WebView(safe-area 0px)에서도 최소 28px */
+:root { --lite-safe-top: max(env(safe-area-inset-top, 0px), 28px); }
 html { background: #05070c !important; }
 html, body { margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
 body {
@@ -47960,15 +47959,16 @@ body {
 #boss-rush-swap-modal { display: none !important; }
 
 /* ---- real boss HUDs: fit the portrait frame ---- */
-#boss-hp-hud { top: 36px !important; width: calc(100% - 18px) !important; max-width: 430px !important; }
-body.br-mode #boss-hp-hud { top: 36px !important; width: calc(100% - 18px) !important; max-width: 430px !important; }
+/* BUILD 20261225.2 : 보스러시 상단 바(62px) 아래로 보스 HP 바 · 그 아래로 힌트 팝업 — 서로 겹치지 않게 */
+#boss-hp-hud { top: calc(var(--lite-safe-top) + 62px) !important; width: calc(100% - 18px) !important; max-width: 430px !important; }
+body.br-mode #boss-hp-hud { top: calc(var(--lite-safe-top) + 62px) !important; width: calc(100% - 18px) !important; max-width: 430px !important; }
 #boss-hp-hud .boss-hp-top { font-size: 11px; }
 #boss-hp-hud .boss-hp-track { height: 9px; }
-body.br-mode #boss-rush-top-hud { top: 3px !important; }
+body.br-mode #boss-rush-top-hud { top: calc(var(--lite-safe-top) + 34px) !important; }
 body.br-mode #boss-rush-top-hud .br-top-floor { font-size: 10px; padding: 3px 7px; }
 body.br-mode #boss-rush-top-hud .br-top-timer { font-size: 13px; min-width: 78px; }
 body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px; }
-#horde-rest-hud { top: 66px !important; width: 94%; }
+#horde-rest-hud { top: calc(var(--lite-safe-top) + 40px) !important; width: 94%; }
 #horde-rest-hud .hr-title { font-size: 15px; padding: 4px 9px; }
 #horde-rest-hud .hr-sub { font-size: 10px; }
 
@@ -47991,9 +47991,9 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
   box-shadow: 0 0 12px rgba(56, 189, 248, 0.6);
 }
 #lite-topbar {
-  position: absolute; top: 0; left: 0; right: 0; height: 32px; box-sizing: border-box; z-index: 30;
+  position: absolute; top: var(--lite-safe-top); left: 0; right: 0; height: 32px; box-sizing: border-box; z-index: 30;
   display: flex; align-items: center; gap: 5px; padding: 3px 6px;
-  padding-top: max(3px, env(safe-area-inset-top, 0px));
+  padding-top: 3px;
 }
 .lite-hbtn {
   pointer-events: auto; width: 30px; height: 28px; flex: 0 0 30px; display: flex; align-items: center; justify-content: center;
@@ -48014,7 +48014,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
 #lite-stat-text { color: #fde68a; }
 #lite-lv-chip { font-size: 10px; font-weight: 900; color: #a5f3fc; text-shadow: 1px 1px 0 #000; white-space: nowrap; padding-right: 2px; }
 #lite-xpbar {
-  position: absolute; top: 32px; left: 0; right: 0; height: 5px; background: rgba(6, 9, 15, 0.82);
+  position: absolute; top: calc(var(--lite-safe-top) + 32px); left: 0; right: 0; height: 5px; background: rgba(6, 9, 15, 0.82);
   border-top: 1px solid rgba(250, 204, 21, 0.35); border-bottom: 1px solid rgba(0, 0, 0, 0.8);
 }
 #lite-xpfill { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #b45309, #fbbf24, #fde68a); }
@@ -48357,7 +48357,7 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
 /* ===== [LITE v0.2.2] 보스 스킬 힌트 팝업 (보스러시 전용 · 보스 HP 바 바로 아래) =====
    세로 모드용 콤팩트 스타일 — 12.5px · padding 4px 10px · 2px 청록 픽셀 프레임 · 한 줄 고정 */
 #dp-nb-hint-popup {
-  position: fixed; left: 50%; top: 72px; transform: translateX(-50%);
+  position: fixed; left: 50%; top: calc(var(--lite-safe-top) + 98px); transform: translateX(-50%);
   z-index: 68; display: none; max-width: 86vw; box-sizing: border-box;
   padding: 4px 10px; background: rgba(15, 23, 42, 0.94);
   border: 2px solid #67e8f9; border-radius: 0;
@@ -48373,6 +48373,87 @@ body.br-mode #boss-rush-top-hud .br-top-best { font-size: 9px; padding: 3px 7px;
 }
 @keyframes dpNbHintPopupFade { 0% { opacity: 0; } 5% { opacity: 1; } 82% { opacity: 1; } 100% { opacity: 0; } }
 body.dp-menu-screen #dp-nb-hint-popup { display: none !important; }
+
+/* ============================================================================
+   BUILD 20261225.2 — 6단계 손맛 튜토리얼 (첫 진입 1회 · 옵션에서 다시 보기)
+   ============================================================================ */
+#dp-lite-tut-bar {
+  position: fixed; left: 50%; top: calc(var(--lite-safe-top) + 40px); transform: translateX(-50%);
+  z-index: 69; display: none; align-items: center; gap: 8px; box-sizing: border-box;
+  max-width: 96vw; padding: 5px 6px 5px 10px;
+  background: rgba(8, 16, 28, 0.95);
+  border: 2px solid #67e8f9; border-radius: 0;
+  box-shadow: 0 0 0 2px rgba(8, 16, 28, 0.96), 3px 3px 0 rgba(2, 6, 23, 0.8), 0 0 14px rgba(103, 232, 249, 0.28);
+  color: #f8fafc; font-family: 'DungGeunMo', 'Courier New', 'Noto Sans KR', monospace;
+  font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap;
+  pointer-events: auto; image-rendering: pixelated;
+}
+#dp-lite-tut-bar.show { display: flex; }
+#dp-lite-tut-step {
+  flex: 0 0 auto; padding: 2px 6px; background: #0e7490; border: 1px solid #a5f3fc;
+  color: #fef9c3; font-size: 11.5px; font-weight: 900; letter-spacing: 0.04em;
+}
+#dp-lite-tut-text { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; text-shadow: 1px 1px 0 #000; }
+#dp-lite-tut-bar.tut-flash #dp-lite-tut-step { background: #15803d; border-color: #bbf7d0; color: #ffffff; }
+#dp-lite-tut-bar.tut-flash #dp-lite-tut-text { color: #86efac; }
+#dp-lite-tut-skip {
+  flex: 0 0 auto; padding: 3px 7px; font-family: inherit; font-size: 11px; font-weight: 900; letter-spacing: 0.02em;
+  background: #1e293b; border: 2px solid #94a3b8; color: #e2e8f0; cursor: pointer; border-radius: 0;
+  box-shadow: inset 0 0 0 1px #0b111b, 1px 1px 0 #05070c; touch-action: manipulation;
+}
+#dp-lite-tut-skip:active { transform: translateY(1px); background: #334155; }
+.dp-lite-tut-pulse { animation: dpLiteTutPulse 0.72s ease-in-out infinite !important; }
+@keyframes dpLiteTutPulse {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(103, 232, 249, 0.55), 0 0 8px 2px rgba(103, 232, 249, 0.45); }
+  50% { box-shadow: 0 0 0 4px #67e8f9, 0 0 22px 8px rgba(103, 232, 249, 0.85); }
+}
+#dp-lite-tut-toast {
+  position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%);
+  z-index: 70; display: none; padding: 10px 22px; pointer-events: none;
+  background: rgba(6, 20, 16, 0.92); border: 2px solid #4ade80;
+  box-shadow: 0 0 0 2px rgba(6, 20, 16, 0.96), 4px 4px 0 rgba(2, 6, 23, 0.8), 0 0 26px rgba(74, 222, 128, 0.45);
+  color: #dcfce7; font-family: 'DungGeunMo', 'Courier New', 'Noto Sans KR', monospace;
+  font-size: 20px; font-weight: 900; letter-spacing: 0.08em; text-shadow: 2px 2px 0 #000;
+  white-space: nowrap; image-rendering: pixelated;
+}
+#dp-lite-tut-toast.show { display: block; animation: dpLiteTutToast 1.5s linear forwards; }
+@keyframes dpLiteTutToast {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.86); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+  20% { transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+/* BUILD 20261225.4 : 튜토리얼 인트로 · 리드인 · 아웃트로 중앙 모달 (청록 2px 픽셀 프레임) */
+#dp-lite-tut-modal, #dp-lite-tut-leadin {
+  position: absolute; inset: 0; z-index: 10090; display: none; align-items: center; justify-content: center;
+  background: rgba(2, 6, 12, 0.78); padding: 16px; box-sizing: border-box;
+}
+#dp-lite-tut-modal.show, #dp-lite-tut-leadin.show { display: flex; }
+#dp-lite-tut-leadin { cursor: pointer; }
+.dp-lite-tut-card {
+  width: min(88%, 340px); box-sizing: border-box; padding: 18px 16px 16px; text-align: center;
+  background: rgba(8, 16, 28, 0.97); border: 2px solid #67e8f9; border-radius: 0;
+  box-shadow: 0 0 0 2px rgba(8, 16, 28, 0.96), 4px 4px 0 rgba(2, 6, 23, 0.85), 0 0 24px rgba(103, 232, 249, 0.32);
+  color: #f8fafc; font-family: 'DungGeunMo', 'Courier New', 'Noto Sans KR', monospace;
+  image-rendering: pixelated; animation: dpLiteTutPop 0.16s steps(2, end) both;
+}
+@keyframes dpLiteTutPop { 0% { transform: scale(0.92); opacity: 0.4; } 100% { transform: scale(1); opacity: 1; } }
+.dp-lite-tut-kicker { font-size: 9.5px; font-weight: 900; letter-spacing: 0.22em; color: #67e8f9; margin-bottom: 8px; }
+.dp-lite-tut-msg { font-size: 16px; font-weight: 900; line-height: 1.45; letter-spacing: 0.01em; color: #f8fafc; text-shadow: 2px 2px 0 #000; word-break: keep-all; }
+.dp-lite-tut-note { margin-top: 8px; font-size: 10.5px; font-weight: 700; line-height: 1.35; letter-spacing: 0.01em; color: #94a3b8; word-break: keep-all; }
+.dp-lite-tut-btns { display: flex; gap: 8px; margin-top: 16px; }
+.dp-lite-tut-btn {
+  flex: 1 1 0; min-height: 44px; padding: 8px 6px; border-radius: 0; cursor: pointer;
+  font-family: inherit; font-size: 14px; font-weight: 900; letter-spacing: 0.04em;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  box-shadow: inset 0 0 0 1px rgba(2, 6, 23, 0.8), 2px 2px 0 rgba(2, 6, 23, 0.9);
+}
+.dp-lite-tut-btn.primary { background: #0e7490; border: 2px solid #a5f3fc; color: #ecfeff; }
+.dp-lite-tut-btn.primary:active { transform: translateY(1px); background: #155e75; }
+.dp-lite-tut-btn.muted { background: #1e293b; border: 2px solid #94a3b8; color: #cbd5e1; }
+.dp-lite-tut-btn.muted:active { transform: translateY(1px); background: #334155; }
+.dp-lite-tut-lead-hint { margin-top: 10px; font-size: 10.5px; font-weight: 700; color: #7dd3fc; letter-spacing: 0.06em; }
 </style>
 <!-- ============================================================================
      DUNGEON PARTICLE LITE v0.2.0 — portrait one-hand layer markup (overlay on the real v3.8.0 engine)
@@ -48410,6 +48491,34 @@ body.dp-menu-screen #dp-nb-hint-popup { display: none !important; }
       <span id="lite-x-ico" class="lite-skill-ico"><svg class="dp-ico" aria-hidden="true"><use href="#dp-i-blast"/></svg></span>
       <span id="lite-x-label" class="lite-skill-label"></span>
     </div>
+  </div>
+</div>
+<!-- BUILD 20261225.2 : 6단계 손맛 튜토리얼 배너 (--lite-safe-top 아래 · 청록 2px 픽셀 프레임) -->
+<div id="dp-lite-tut-bar" role="status" aria-live="polite">
+  <span id="dp-lite-tut-step">1/6</span>
+  <span id="dp-lite-tut-text">화면을 드래그해 이동하세요</span>
+  <button type="button" id="dp-lite-tut-skip" onclick="liteTutSkip()">건너뛰기</button>
+</div>
+<div id="dp-lite-tut-toast" aria-live="polite">✓ 준비 완료!</div>
+<!-- BUILD 20261225.4 : 튜토리얼 인트로 · 아웃트로 중앙 모달 (청록 2px 픽셀 프레임) -->
+<div id="dp-lite-tut-modal" role="dialog" aria-modal="true" aria-label="튜토리얼">
+  <div class="dp-lite-tut-card">
+    <div class="dp-lite-tut-kicker">TUTORIAL</div>
+    <div class="dp-lite-tut-msg" id="dp-lite-tut-modal-msg">튜토리얼을 시작하겠습니다.</div>
+    <div class="dp-lite-tut-note" id="dp-lite-tut-modal-note">옵션에서 언제든 다시 해볼 수 있습니다.</div>
+    <div class="dp-lite-tut-btns" id="dp-lite-tut-modal-btns">
+      <button type="button" class="dp-lite-tut-btn primary" id="dp-lite-tut-practice" onclick="liteTutIntroPractice()">연습한다</button>
+      <button type="button" class="dp-lite-tut-btn muted" id="dp-lite-tut-intro-skip" onclick="liteTutIntroSkip()">건너뛴다</button>
+      <button type="button" class="dp-lite-tut-btn primary" id="dp-lite-tut-start" onclick="liteTutOutroStart()" style="display:none">시작하기</button>
+    </div>
+  </div>
+</div>
+<!-- BUILD 20261225.4 : 연습한다 → 조작법 리드인 팝업 (약 1.5초 뒤 자동 진행 · 탭하면 즉시 진행) -->
+<div id="dp-lite-tut-leadin" role="dialog" aria-modal="true" aria-label="조작법 안내" onclick="liteTutLeadinAdvance()">
+  <div class="dp-lite-tut-card">
+    <div class="dp-lite-tut-kicker">CONTROLS</div>
+    <div class="dp-lite-tut-msg">조작법을 알려드리겠습니다.</div>
+    <div class="dp-lite-tut-lead-hint">탭하여 계속</div>
   </div>
 </div>
 <!-- BUILD 20261224.5 : 장비(로드아웃) 모달 — 로비 상점을 대체. 위쪽 캐릭터 미리보기 + 무기/방어구/장신구 탭 -->
@@ -50613,10 +50722,10 @@ spawnEnemy = function (type, x, y) {
 (function () {
   'use strict';
 
-  var LITE_VERSION = 'v0.2.2';   // LITE v0.2.2 : 마법사의 실험실 일반몹 5종 + 실험실의 말썽쟁이 보스 (BUILD 20261225.1)
-  var LITE_BUILD = '20261225.1';
+  var LITE_VERSION = 'v0.2.2';   // LITE v0.2.2 : BUILD 20261225.2 — 줌 0.80 · 노치 여백 · 6단계 손맛 튜토리얼
+  var LITE_BUILD = '20261225.2';
   var COMBO_WINDOW_MS_CFG = 2000; // BUILD 20261224.2: 3.0s → 2.0s combo window
-  var LITE_BADGE = 'LITE ' + LITE_VERSION + ' · BUILD ' + LITE_BUILD;
+  var LITE_BADGE = 'LITE ' + LITE_VERSION + ' · BUILD ' + LITE_BUILD + '';
   var FULL_GAME_URL = 'https://rarics-cloud.github.io/DungeonParticle/';
 
   var COMBO_WINDOW_MS = COMBO_WINDOW_MS_CFG;
@@ -50625,8 +50734,8 @@ spawnEnemy = function (type, x, y) {
   var SPIN_MAX_MS = 1600; // 연계형 X: 한 번 누르면 떼어도 1.6초 자동 회전베기 (홀드 유지 아님)
 
   /* BUILD 20261224.4 — 한 손 컨트롤 보정 · 초반 난이도 완화 · 조이스틱 감도 */
-  var LITE_CAM_VIEW_W = 600;               // 세로 카메라 가로 시야 520px → 600px
-  var LITE_CAM_ZOOM_MIN = 0.60;
+  var LITE_CAM_VIEW_W = 487.5;             // BUILD 20261225.2 : 390px 폭에서 정확히 zoom 0.80 (390 / 487.5 = 0.8)
+  var LITE_CAM_ZOOM_MIN = 0.72;            // 360px 폭에서도 0.738 (기존 0.60 하한은 유지하지 않음)
   var LITE_DASH_SPEED_MUL = 1.22;          // 회피 이동거리 ×1.22 (680 → 829.6 px/s, 0.16s = 108.8 → 132.7px)
   var LITE_DASH_IFRAME_EXTRA = 0.04;       // 회피 무적 0.18 → 0.22초
   var LITE_JUSTDODGE_WINDOW_EXTRA = 0.04;  // 저스트 회피 판정 창 0.26 → 0.30초
@@ -50827,6 +50936,532 @@ spawnEnemy = function (type, x, y) {
     } catch (e) { /* engine not ready yet */ }
   }
 
+
+  /* ============================================================================
+     BUILD 20261225.2 — 6단계 손맛 튜토리얼 (첫 진입 1회 · 옵션에서 다시 보기)
+       1 이동 → 2 자동 평타 → 3 플릭 회피 → 4 저스트 회피 → 5 스킬 연계 → 6 물약
+       · 무적(피해 무시) · 스태미나 즉시 회복 · 훈련용 허수아비(죽지 않음)
+       · 완료/건너뛰기 → localStorage 'dp_lite_tut_done' = '1' → 원래 고른 모드(서바이벌/보스러시) 시작
+     ============================================================================ */
+  var LS_TUT = 'dp_lite_tut_done';
+  var LITE_TUT_STEPS = [
+    { text: '화면을 드래그해 이동하세요', target: 'joy' },
+    { text: '다가가면 자동으로 공격해요', target: null },
+    { text: '화면을 빠르게 튕겨 회피하세요', target: 'joy' },
+    { text: '붉은 공격 직전에 튕겨 회피하세요!', target: 'joy' },
+    { text: '스킬키 1타 → 2초 내 깜빡일 때 2타!', target: 'z' },
+    { text: '위험할 때 물약으로 회복하세요', target: 'pot' }
+  ];
+  var TUT_MOVE_NEED = 90;       // 1단계: 누적 이동 ≥ 90px
+  var TUT_ATK_NEED = 2;         // 2단계: 자동 평타 적중 ≥ 2회
+  var TUT_TELE_SEC = 1.2;       // 4단계: 붉은 링 예고 시간
+  var TUT_ORB_SPEED = 155;      // 4단계: 느린 붉은 구체
+  var TUT_FLASH_MS = 420;       // ✓ 플래시 길이 (레거시)
+  var TUT_BREATHER_MS = 1200;   // BUILD 20261225.4 : 단계 완료 뒤 ✓ 브리더 정지 시간 (>= 1000ms)
+  var TUT_BREATHER_MSG = '좋아요! ✓'; // BUILD 20261225.4 : 단계 완료 브리더 문구
+  var TUT_LEADIN_MS = 1500;     // BUILD 20261225.4 : '조작법을 알려드리겠습니다.' 리드인 표시 시간 (탭하면 즉시 진행)
+  var TUT = {
+    phase: 'idle',              // BUILD 20261225.4 : idle | intro | leadin | run | outro
+    leadinT: null,
+    active: false, step: 0, pendingMode: 'horde',
+    pendingAdvance: false, flashUntil: 0, stepStartAt: 0,
+    movedPx: 0, lastPX: 0, lastPY: 0,
+    atkHits: 0,
+    dummy: null, dummyHome: { x: 0, y: 0 }, __allowSpawn: false,
+    jdPhase: 'idle', jdT: 0, jdNextAt: 0, orb: null,
+    sawWindow: false, lastBarKey: ''
+  };
+  window.LITE_TUT_ACTIVE = false;
+  window.LITE_TUT_PHASE = 'idle';
+  var liteTutToastT = null;
+
+  function liteTutNeeded() { return lsGet(LS_TUT, '') !== '1'; }
+  function liteTutPulse(target) {
+    var map = { joy: 'lite-joy', z: 'lite-zbtn', x: 'lite-xbtn', pot: 'lite-potbtn' };
+    var ids = ['lite-joy', 'lite-zbtn', 'lite-xbtn', 'lite-potbtn'];
+    var wantId = (target && map[target]) ? map[target] : null;
+    for (var i = 0; i < ids.length; i++) {
+      var el = $(ids[i]);
+      if (el) el.classList.toggle('dp-lite-tut-pulse', !!wantId && ids[i] === wantId);
+    }
+  }
+  function liteTutRenderBar(force) {
+    var bar = $('dp-lite-tut-bar');
+    if (!bar) return;
+    var now = nowMs();
+    var inRunPhase = TUT.active && TUT.phase === 'run';
+    var key = inRunPhase ? (TUT.step + '|' + (TUT.pendingAdvance ? 'F' : 'N') + '|' + (LT.windowEnd > now ? 'W' : 'N')) : 'off';
+    if (!force && key === TUT.lastBarKey) return;
+    TUT.lastBarKey = key;
+    if (!inRunPhase) { bar.classList.remove('show', 'tut-flash'); return; }
+    var idx = Math.max(0, Math.min(LITE_TUT_STEPS.length - 1, (TUT.step || 1) - 1));
+    var sp = $('dp-lite-tut-step'), tx = $('dp-lite-tut-text');
+    if (sp) sp.textContent = (idx + 1) + '/' + LITE_TUT_STEPS.length;
+    if (tx) tx.textContent = TUT.pendingAdvance ? TUT_BREATHER_MSG : LITE_TUT_STEPS[idx].text;
+    bar.classList.add('show');
+    bar.classList.toggle('tut-flash', !!TUT.pendingAdvance);
+    var target = LITE_TUT_STEPS[idx].target;
+    if (TUT.step === 5) {
+      // 1타(Z) 강조 → 연계 창이 열리면 X 버튼의 금색 점멸(is-window)이 강조를 넘겨받는다
+      target = (!TUT.pendingAdvance && LT.windowEnd <= now) ? 'z' : null;
+    }
+    liteTutPulse(TUT.pendingAdvance ? null : target);
+  }
+  function liteTutClearOrbs() {
+    try {
+      if (TUT.orb && typeof enemyProjectiles !== 'undefined' && enemyProjectiles) {
+        var i = enemyProjectiles.indexOf(TUT.orb);
+        if (i >= 0) enemyProjectiles.splice(i, 1);
+      }
+    } catch (e) {}
+    TUT.orb = null;
+  }
+  function liteTutRemoveDummy() {
+    try {
+      if (TUT.dummy && typeof enemies !== 'undefined' && enemies) {
+        var i = enemies.indexOf(TUT.dummy);
+        if (i >= 0) enemies.splice(i, 1);
+      }
+    } catch (e) {}
+    TUT.dummy = null;
+  }
+  function liteTutSpawnDummy() {
+    try {
+      if (TUT.dummy && enemies && enemies.indexOf(TUT.dummy) >= 0) return TUT.dummy;
+      if (!player || typeof enemies === 'undefined') return null;
+      var wx = clamp(player.x + 128, 60, WORLD_WIDTH - 60);
+      var wy = clamp(player.y - 8, 60, WORLD_HEIGHT - 60);
+      TUT.__allowSpawn = true;
+      try { window.spawnEnemy('slime', wx, wy); } finally { TUT.__allowSpawn = false; }
+      var en = (enemies && enemies.length) ? enemies[enemies.length - 1] : null;
+      if (!en) return null;
+      en.liteTutDummy = true;
+      en.liteSpawnWarn = 0; en.liteSpawnWarnMax = 0;
+      en.speed = 0; en.dmg = 0; en.radius = 26;
+      en.scale = 2.5;
+      en.maxHp = 999999; en.hp = en.maxHp;
+      en.vx = 0; en.vy = 0;
+      en.x = wx; en.y = wy;
+      TUT.dummy = en; TUT.dummyHome.x = wx; TUT.dummyHome.y = wy;
+      return en;
+    } catch (e) { return null; }
+  }
+  function liteTutMoveDummyNearPlayer() {
+    var wx = clamp(player.x + 128, 60, WORLD_WIDTH - 60);
+    var wy = clamp(player.y - 8, 60, WORLD_HEIGHT - 60);
+    TUT.dummyHome.x = wx; TUT.dummyHome.y = wy;
+    if (TUT.dummy) { TUT.dummy.x = wx; TUT.dummy.y = wy; TUT.dummy.vx = 0; TUT.dummy.vy = 0; }
+  }
+  function liteTutSetStep(n) {
+    TUT.step = n;
+    TUT.pendingAdvance = false;
+    TUT.stepStartAt = nowMs();
+    TUT.flashUntil = 0;
+    if (n === 1) { TUT.movedPx = 0; TUT.lastPX = player.x; TUT.lastPY = player.y; }
+    if (n === 2) { TUT.atkHits = 0; liteTutRemoveDummy(); liteTutSpawnDummy(); }
+    if (n === 3) { try { player.stamina = player.maxStamina; player.staminaRegenDelay = 0; player.dashCooldown = 0; } catch (e) {} }
+    if (n === 4) {
+      TUT.jdPhase = 'idle'; TUT.jdT = 0; TUT.jdNextAt = nowMs() + 450; TUT.orb = null;
+      liteTutClearOrbs();
+      try { player.stamina = player.maxStamina; player.justDodgeCd = 0; player.justDodgeWindow = 0; } catch (e) {}
+      if (!TUT.dummy) liteTutSpawnDummy();
+      liteTutMoveDummyNearPlayer();
+    }
+    if (n >= 5) liteTutRemoveDummy();
+    if (n === 5) {
+      LT.zCdEnd = 0; LT.xCdEnd = 0; LT.zCdTotal = 1; LT.xCdTotal = 1; LT.windowEnd = 0; LT.stage = 'idle'; LT.spinHeld = false; LT.chasing = false; LT.zHoldAutoUntil = 0;
+      TUT.sawWindow = false;
+      try { player.cdZ = 0; player.cdX = 0; player.handledZ = 0; player.lockZ = 0; if (player.holdZ) cancelZHold(); if (player.chargeX) endXCharge('abort'); } catch (e) {}
+      try { liteClearZLink(); } catch (e) {}
+      liteTutClearOrbs();
+    }
+    if (n === 6) {
+      try {
+        consumables.hp_potion = Math.max(1, getConsumableCount('hp_potion') | 0);
+        player.hp = Math.max(1, Math.round(player.maxHp * 0.65));
+        renderConsumableHUD(); updateHUD();
+      } catch (e) {}
+    }
+    liteTutPulse(null);
+    liteTutRenderBar(true);
+  }
+  function liteTutComplete(now) {
+    if (!TUT.active || TUT.pendingAdvance) return;
+    TUT.pendingAdvance = true;
+    TUT.flashUntil = now;
+    liteTutPulse(null);
+    liteTutRenderBar(true);
+    var finishedStep = TUT.step;
+    setTimeout(function () {
+      if (!TUT.active || TUT.phase !== 'run' || !TUT.pendingAdvance || TUT.step !== finishedStep) return;
+      TUT.pendingAdvance = false; TUT.flashUntil = 0;
+      if (finishedStep >= LITE_TUT_STEPS.length) liteTutOpenOutro();
+      else liteTutSetStep(finishedStep + 1);
+    }, TUT_BREATHER_MS);
+  }
+  function liteTutOnDash() {
+    if (TUT.active && TUT.step === 3 && !TUT.pendingAdvance) liteTutComplete(nowMs());
+  }
+  function liteTutOnJustDodge() {
+    if (TUT.active && TUT.step === 4 && !TUT.pendingAdvance) liteTutComplete(nowMs());
+  }
+  function liteTutOnCombo2() {
+    if (TUT.active && TUT.step === 5 && !TUT.pendingAdvance) liteTutComplete(nowMs());
+  }
+  function liteTutTockStep4(now, dtL) {
+    if (!TUT.dummy) liteTutSpawnDummy();
+    if (TUT.jdPhase === 'idle') {
+      if (now >= TUT.jdNextAt) { TUT.jdPhase = 'tele'; TUT.jdT = 0; }
+    } else if (TUT.jdPhase === 'tele') {
+      TUT.jdT += dtL;
+      if (TUT.jdT >= TUT_TELE_SEC) {
+        var ox = TUT.dummyHome.x, oy = TUT.dummyHome.y - 14;
+        var ang = Math.atan2(player.y - oy, player.x - ox);
+        var orb = {
+          x: ox + Math.cos(ang) * 26, y: oy + Math.sin(ang) * 26,
+          vx: Math.cos(ang) * TUT_ORB_SPEED, vy: Math.sin(ang) * TUT_ORB_SPEED,
+          radius: 12, dmg: 0, life: 3.4, color: '#f43f5e', angle: ang, liteTutOrb: true
+        };
+        try { enemyProjectiles.push(orb); } catch (e) {}
+        TUT.orb = orb; TUT.jdPhase = 'fly'; TUT.jdT = 0;
+        try { playSound('slash'); } catch (e) {}
+      }
+    } else if (TUT.jdPhase === 'fly') {
+      TUT.jdT += dtL;
+      var gone = false;
+      try { gone = !TUT.orb || enemyProjectiles.indexOf(TUT.orb) < 0; } catch (e) { gone = true; }
+      if (gone || TUT.jdT > 3.2) { TUT.orb = null; TUT.jdPhase = 'rest'; TUT.jdT = 0; }
+    } else if (TUT.jdPhase === 'rest') {
+      TUT.jdT += dtL;
+      if (TUT.jdT >= 0.7) { TUT.jdPhase = 'idle'; TUT.jdNextAt = now + 120; }
+    }
+  }
+  function liteTutTick(now, dtL) {
+    if (!TUT.active) return;
+    if (TUT.phase !== 'run') { liteTutRenderBar(false); return; }
+    try {
+      if (player) {
+        // 무적 · 스태미나 즉시 회복(튜토리얼 전용) — 죽지 않는다
+        if ((player.justDodgeCd || 0) > 0) player.justDodgeCd = Math.max(0, player.justDodgeCd - dtL * 4);
+        if ((player.staminaRegenDelay || 0) > 0) player.staminaRegenDelay = Math.max(0, player.staminaRegenDelay - dtL * 10);
+        if (player.stamina < player.maxStamina) player.stamina = Math.min(player.maxStamina, player.stamina + 480 * dtL);
+        if (TUT.step !== 6 && player.hp > 0 && player.hp < player.maxHp) player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.30 * dtL);
+        if ((player.petrifyTimer || 0) > 0) player.petrifyTimer = 0;
+        if (player.frozen) player.frozen = false;
+      }
+      if (TUT.dummy) {
+        if (enemies.indexOf(TUT.dummy) < 0) TUT.dummy = null;
+        else {
+          TUT.dummy.x = TUT.dummyHome.x; TUT.dummy.y = TUT.dummyHome.y;
+          TUT.dummy.vx = 0; TUT.dummy.vy = 0; TUT.dummy.speed = 0; TUT.dummy.dmg = 0;
+          TUT.dummy.hp = TUT.dummy.maxHp;
+        }
+      }
+    } catch (e) {}
+    if (TUT.pendingAdvance) { liteTutRenderBar(false); return; }
+    var step = TUT.step;
+    if (step === 1) {
+      var mv = Math.hypot(player.x - TUT.lastPX, player.y - TUT.lastPY);
+      if (mv > 0 && mv < 80) TUT.movedPx += mv;
+      TUT.lastPX = player.x; TUT.lastPY = player.y;
+      if (TUT.movedPx >= TUT_MOVE_NEED) liteTutComplete(now);
+    } else if (step === 2) {
+      if (!TUT.dummy) liteTutSpawnDummy();
+      if (TUT.atkHits >= TUT_ATK_NEED) liteTutComplete(now);
+    } else if (step === 4) {
+      liteTutTockStep4(now, dtL);
+    } else if (step === 5) {
+      if (LT.windowEnd > now) TUT.sawWindow = true;
+      // 1타 뒤 연계 창을 놓치면 1타 쿨을 풀어 곧바로 다시 시도할 수 있게 한다
+      if (TUT.sawWindow && now >= LT.windowEnd && LT.stage !== 'spin') {
+        if (LT.zCdEnd > now) LT.zCdEnd = 0;
+        if (LT.xCdEnd > now) LT.xCdEnd = 0;
+      }
+    }
+    liteTutRenderBar(false);
+  }
+  function liteTutToast() {
+    try {
+      var el = $('dp-lite-tut-toast');
+      if (!el) { el = document.createElement('div'); el.id = 'dp-lite-tut-toast'; el.textContent = '✓ 준비 완료!'; document.body.appendChild(el); }
+      el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+      clearTimeout(liteTutToastT);
+      liteTutToastT = setTimeout(function () { try { el.classList.remove('show'); } catch (e) {} }, 1650);
+    } catch (e) {}
+  }
+  function liteTutCleanupUi() {
+    TUT.pendingAdvance = false; TUT.flashUntil = 0;
+    TUT.jdPhase = 'idle'; TUT.jdT = 0;
+    liteTutPulse(null);
+    liteTutClearOrbs();
+    liteTutRemoveDummy();
+    try { if (typeof enemyProjectiles !== 'undefined' && enemyProjectiles) enemyProjectiles.length = 0; } catch (e) {}
+    var bar = $('dp-lite-tut-bar'); if (bar) bar.classList.remove('show', 'tut-flash');
+    TUT.lastBarKey = 'off';
+  }
+  /* BUILD 20261225.4 : 중앙 모달 표시 도우미 */
+  function liteTutHideModals() {
+    var m = $('dp-lite-tut-modal'); if (m) m.classList.remove('show');
+    var l = $('dp-lite-tut-leadin'); if (l) l.classList.remove('show');
+    if (TUT.leadinT) { clearTimeout(TUT.leadinT); TUT.leadinT = null; }
+  }
+  function liteTutFillModal(kind) {
+    var msg = $('dp-lite-tut-modal-msg');
+    var pr = $('dp-lite-tut-practice'), sk = $('dp-lite-tut-intro-skip'), st = $('dp-lite-tut-start');
+    if (kind === 'outro') {
+      if (msg) msg.textContent = '본 게임을 시작하겠습니다.';
+      if (pr) pr.style.display = 'none';
+      if (sk) sk.style.display = 'none';
+      if (st) st.style.display = '';
+    } else {
+      if (msg) msg.textContent = '튜토리얼을 시작하겠습니다.';
+      if (pr) pr.style.display = '';
+      if (sk) sk.style.display = '';
+      if (st) st.style.display = 'none';
+    }
+  }
+  function liteTutOpenIntro(mode) {
+    // 첫 진입 / 옵션에서 다시 보기 — 시작 전 중앙 인트로 모달 (연습한다 / 건너뛴다)
+    TUT.phase = 'intro';
+    window.LITE_TUT_PHASE = 'intro';
+    TUT.pendingMode = (mode === 'boss_rush') ? 'boss_rush' : 'horde';
+    TUT.active = false; window.LITE_TUT_ACTIVE = false;
+    TUT.step = 0; TUT.pendingAdvance = false; TUT.flashUntil = 0;
+    TUT.lastBarKey = '';
+    liteTutHideModals();
+    liteTutPulse(null);
+    var bar = $('dp-lite-tut-bar'); if (bar) bar.classList.remove('show', 'tut-flash');
+    // 모달 동안은 시뮬레이션 정지 (진행 중 런에서 다시 보기를 눌러도 안전)
+    LT.paused = true;
+    try { isPaused = true; } catch (e) {}
+    try { joyVec.x = 0; joyVec.y = 0; } catch (e) {}
+    liteTutFillModal('intro');
+    var m = $('dp-lite-tut-modal'); if (m) m.classList.add('show');
+    try { playSound('magic'); } catch (e) {}
+  }
+  window.liteTutIntroPractice = function () {
+    if (TUT.phase !== 'intro') return;
+    liteTutHideModals();
+    TUT.phase = 'leadin'; window.LITE_TUT_PHASE = 'leadin';
+    try { playSound('slash'); } catch (e) {}
+    var l = $('dp-lite-tut-leadin'); if (l) l.classList.add('show');
+    if (TUT.leadinT) clearTimeout(TUT.leadinT);
+    TUT.leadinT = setTimeout(function () { try { window.liteTutLeadinAdvance(); } catch (e) {} }, TUT_LEADIN_MS);
+  };
+  window.liteTutLeadinAdvance = function () {
+    if (TUT.phase !== 'leadin') return;
+    if (TUT.leadinT) { clearTimeout(TUT.leadinT); TUT.leadinT = null; }
+    liteTutHideModals();
+    liteTutBegin(TUT.pendingMode);
+  };
+  window.liteTutIntroSkip = function () {
+    if (TUT.phase !== 'intro') return;
+    liteTutHideModals();
+    TUT.phase = 'idle'; window.LITE_TUT_PHASE = 'idle';
+    TUT.active = false; window.LITE_TUT_ACTIVE = false;
+    try { lsSet(LS_TUT, '1'); } catch (e) {}
+    LT.paused = false;
+    liteTutToast();
+    try { playSound('slash'); } catch (e) {}
+    // 원래 고른 모드(서바이벌/보스러시)를 곧바로 시작
+    liteStartRun(TUT.pendingMode);
+  };
+  function liteTutBegin(mode) {
+    liteTutHideModals();
+    TUT.phase = 'run'; window.LITE_TUT_PHASE = 'run';
+    TUT.active = true;
+    TUT.step = 1;
+    TUT.pendingMode = (mode === 'boss_rush') ? 'boss_rush' : 'horde';
+    TUT.pendingAdvance = false; TUT.flashUntil = 0;
+    TUT.movedPx = 0; TUT.atkHits = 0;
+    TUT.jdPhase = 'idle'; TUT.jdT = 0; TUT.jdNextAt = 0; TUT.orb = null;
+    TUT.dummy = null; TUT.lastBarKey = '';
+    TUT.sawWindow = false;
+    window.LITE_TUT_ACTIVE = true;
+    LT.paused = false;
+    try { localStorage.removeItem(LS_TUT); } catch (e) {}   // 진행 중 새로고침하면 다음 진입에 다시 뜨게
+    // 빈 아레나(서바이벌 샌드박스)로 진입 — 적 스폰·웨이브 진행은 LITE_TUT_ACTIVE 가 막는다
+    var stockHp = LT.stock.hp | 0;
+    LT.stock.hp = 0;   // 로비에서 산 물약 재고를 샌드박스가 먹지 않게 잠시 치운다
+    try { liteStartRun('horde'); } catch (e) { console.warn('[lite] tut start', e); }
+    LT.stock.hp = stockHp;
+    try { saveStock(); } catch (e) {}
+    try {
+      enemies.length = 0; enemyProjectiles.length = 0;
+      if (typeof hordePendingSpawns !== 'undefined') hordePendingSpawns.length = 0;
+      if (typeof hordeSpawnPulseTimer !== 'undefined') hordeSpawnPulseTimer = 0;
+      if (typeof resetHordeRest === 'function') resetHordeRest();
+      if (typeof hordeRestActive !== 'undefined') hordeRestActive = false;
+    } catch (e) {}
+    liteTutSetStep(1);
+  }
+  function liteTutOpenOutro() {
+    // 6단계 완료 → 시뮬레이션 정지(무적 유지) + 중앙 아웃트로 모달 (시작하기)
+    TUT.phase = 'outro'; window.LITE_TUT_PHASE = 'outro';
+    TUT.pendingAdvance = false; TUT.flashUntil = 0;
+    liteTutPulse(null);
+    liteTutClearOrbs();
+    liteTutRemoveDummy();
+    var bar = $('dp-lite-tut-bar'); if (bar) bar.classList.remove('show', 'tut-flash');
+    TUT.lastBarKey = 'off';
+    LT.paused = true;
+    try { isPaused = true; } catch (e) {}
+    try { joyVec.x = 0; joyVec.y = 0; } catch (e) {}
+    liteTutFillModal('outro');
+    var m = $('dp-lite-tut-modal'); if (m) m.classList.add('show');
+    try { playSound('levelup'); } catch (e) {}
+  }
+  window.liteTutOutroStart = function () {
+    if (TUT.phase !== 'outro') return;
+    liteTutHideModals();
+    liteTutFinish(false);
+  };
+  function liteTutFinish(skipped) {
+    if (!TUT.active) return;
+    var mode = (TUT.pendingMode === 'boss_rush') ? 'boss_rush' : 'horde';
+    TUT.active = false;
+    window.LITE_TUT_ACTIVE = false;
+    TUT.phase = 'idle'; window.LITE_TUT_PHASE = 'idle';
+    TUT.step = 0;
+    liteTutHideModals();
+    try { lsSet(LS_TUT, '1'); } catch (e) {}
+    liteTutCleanupUi();
+    liteTutToast();
+    LT.paused = false;
+    // 완료/건너뛰기 → 원래 고른 모드(서바이벌/보스러시)를 곧바로 시작
+    liteStartRun(mode);
+  }
+  function liteTutStart(mode) { liteTutOpenIntro(mode); }
+  window.liteTutSkip = function () {
+    try {
+      if (TUT.phase === 'intro') { window.liteTutIntroSkip(); return; }
+      if (TUT.phase === 'outro') { window.liteTutOutroStart(); return; }
+      if (TUT.active) liteTutFinish(true);
+    } catch (e) { console.warn('[lite] tut skip', e); }
+  };
+  window.liteTutReplayFromOptions = function () {
+    try { closeMenuModal(); } catch (e) {}
+    try { liteTutStart('horde'); } catch (e) { console.warn('[lite] tut replay', e); }
+  };
+  /* 튜토리얼 무적 — 피해 무시 */
+  (function () {
+    try {
+      var nativeDamagePlayer = window.damagePlayer;
+      if (typeof nativeDamagePlayer !== 'function' || nativeDamagePlayer.__liteTutGuard) return;
+      var wrapped = function () {
+        if (TUT.active) { try { if (player && player.hp <= 0) player.hp = 1; } catch (e) {} return false; }
+        return nativeDamagePlayer.apply(this, arguments);
+      };
+      wrapped.__liteTutGuard = true;
+      window.damagePlayer = wrapped;
+    } catch (e) {}
+  })();
+  /* 2단계 자동 평타 적중 수 세기 + 허수아비 불사·고정 */
+  (function () {
+    try {
+      var nativeDamageEnemy = window.damageEnemy;
+      if (typeof nativeDamageEnemy !== 'function' || nativeDamageEnemy.__liteTutDmg) return;
+      var wrapped = function (en, dmg, knockback, srcX, srcY, opts) {
+        var r = nativeDamageEnemy.apply(this, arguments);
+        try {
+          if (en && en.liteTutDummy) {
+            en.x = TUT.dummyHome.x; en.y = TUT.dummyHome.y;
+            en.vx = 0; en.vy = 0; en.hp = en.maxHp;
+            if (TUT.active && TUT.step === 2 && !TUT.pendingAdvance && opts && opts.basicAtkSwing) TUT.atkHits++;
+          }
+        } catch (e) {}
+        return r;
+      };
+      wrapped.__liteTutDmg = true;
+      window.damageEnemy = wrapped;
+    } catch (e) {}
+  })();
+  /* 6단계 물약 사용 감지 */
+  (function () {
+    try {
+      var nativeUseConsumable = window.useConsumable;
+      if (typeof nativeUseConsumable !== 'function' || nativeUseConsumable.__liteTutPot) return;
+      var wrapped = function (index) {
+        var hpBefore = (typeof player !== 'undefined' && player) ? player.hp : 0;
+        var r = nativeUseConsumable.apply(this, arguments);
+        try {
+          if (TUT.active && TUT.step === 6 && !TUT.pendingAdvance) {
+            var id = (typeof consumSlots !== 'undefined' && consumSlots) ? consumSlots[index] : null;
+            if (id === 'hp_potion' && player && player.hp > hpBefore) liteTutComplete(nowMs());
+          }
+        } catch (e) {}
+        return r;
+      };
+      wrapped.__liteTutPot = true;
+      window.useConsumable = wrapped;
+    } catch (e) {}
+  })();
+  /* 훈련용 허수아비 픽셀 도트 (엔진 drawOneEnemy → 월드 좌표계에서 호출) */
+  window.dpLiteTutDrawDummy = function (en) {
+    if (!en || typeof ctx === 'undefined') return;
+    var x = Math.round(en.x), y = Math.round(en.y);
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(x, y + 20, 22, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5b3a1e'; ctx.fillRect(x - 3, y - 18, 6, 40);
+    ctx.fillStyle = '#8b5a2b'; ctx.fillRect(x - 3, y - 18, 2, 40);
+    ctx.fillStyle = '#5b3a1e'; ctx.fillRect(x - 28, y - 8, 56, 5);
+    ctx.fillStyle = '#fde68a'; ctx.fillRect(x - 34, y - 11, 7, 11); ctx.fillRect(x + 27, y - 11, 7, 11);
+    ctx.fillStyle = '#d9bf94'; ctx.fillRect(x - 12, y - 10, 24, 24);
+    ctx.fillStyle = '#b89b6e'; ctx.fillRect(x - 12, y - 2, 24, 3);
+    ctx.fillStyle = '#a16207'; ctx.fillRect(x - 6, y + 6, 12, 3);
+    ctx.fillStyle = '#ecd3a8'; ctx.fillRect(x - 11, y - 32, 22, 22);
+    ctx.fillStyle = '#c9a97a'; ctx.fillRect(x - 11, y - 14, 22, 3);
+    ctx.fillStyle = '#231a12'; ctx.fillRect(x - 6, y - 25, 4, 4); ctx.fillRect(x + 2, y - 25, 4, 4);
+    ctx.fillStyle = '#7c2d12'; ctx.fillRect(x - 4, y - 17, 8, 2);
+    ctx.fillStyle = '#92400e'; ctx.fillRect(x - 20, y - 34, 40, 4);
+    ctx.fillStyle = '#ca8a04'; ctx.fillRect(x - 11, y - 40, 22, 7);
+    ctx.fillStyle = '#fde047'; ctx.fillRect(x - 11, y - 40, 22, 2);
+    ctx.restore();
+  };
+  /* 4단계 붉은 예고 링 · 조준선 · 느린 붉은 구체 링 (화면 좌표계) */
+  function liteTutDrawOverlay() {
+    if (!TUT.active || TUT.step !== 4) return;
+    if (typeof gameMode === 'undefined' || gameMode !== 'horde') return;
+    if (!player || typeof camera === 'undefined') return;
+    var zoom = getCameraZoom();
+    var pnow = performance.now();
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    if (TUT.jdPhase === 'tele') {
+      var k = Math.min(1, Math.max(0, TUT.jdT / TUT_TELE_SEC));
+      var dx = (TUT.dummyHome.x - camera.x) * zoom, dy = (TUT.dummyHome.y - 10 - camera.y) * zoom;
+      var px = (player.x - camera.x) * zoom, py = (player.y - camera.y) * zoom;
+      var pulse = Math.floor(pnow / 110) % 2 === 0;
+      var outer = 70 * zoom, inner = 26 * zoom;
+      var rr = outer + (inner - outer) * k;
+      ctx.globalAlpha = 0.95;
+      ctx.lineWidth = 5; ctx.strokeStyle = '#7f1d1d';
+      ctx.beginPath(); ctx.arc(dx, dy, rr + 2, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 3; ctx.strokeStyle = pulse ? '#f43f5e' : '#fecdd3';
+      ctx.beginPath(); ctx.arc(dx, dy, rr, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([8, 6]); ctx.lineDashOffset = -(pnow / 22) % 14;
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(244, 63, 94, 0.8)';
+      ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(px, py); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.lineWidth = 2.5; ctx.strokeStyle = pulse ? '#f43f5e' : '#fb7185';
+      ctx.beginPath(); ctx.arc(px, py, 20 * zoom, 0, Math.PI * 2); ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.font = 'bold ' + Math.round(18 * zoom) + 'px "DungGeunMo","Noto Sans KR",monospace';
+      ctx.fillStyle = '#450a0a'; ctx.fillText('!', dx + 1, dy - rr - 7 + 1);
+      ctx.fillStyle = '#fecdd3'; ctx.fillText('!', dx, dy - rr - 7);
+    } else if (TUT.jdPhase === 'fly' && TUT.orb) {
+      var ox = (TUT.orb.x - camera.x) * zoom, oy = (TUT.orb.y - camera.y) * zoom;
+      var pulse2 = Math.floor(pnow / 90) % 2 === 0;
+      ctx.lineWidth = 3; ctx.strokeStyle = pulse2 ? '#fecdd3' : '#f43f5e';
+      ctx.beginPath(); ctx.arc(ox, oy, (TUT.orb.radius + 7) * zoom, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(244, 63, 94, 0.6)';
+      ctx.beginPath(); ctx.arc(ox, oy, (TUT.orb.radius + 14) * zoom, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   /* ---------------------------------------------------------------- engine references (captured before overriding) */
   var orig = {
     isZHoldInputActive: window.isZHoldInputActive,
@@ -50915,6 +51550,7 @@ spawnEnemy = function (type, x, y) {
             player.invuln = Math.max(player.invuln || 0, 0.18 + LITE_DASH_IFRAME_EXTRA);
             player.justDodgeWindow = Math.max(player.justDodgeWindow || 0, 0.26 + LITE_JUSTDODGE_WINDOW_EXTRA);
             player.staminaRegenDelay = Math.max(0, (player.staminaRegenDelay || 0) - LITE_DASH_STAM_DELAY_CUT);
+            try { liteTutOnDash(); } catch (e) {}   // BUILD 20261225.2 : 3단계 플릭 회피 성공
           }
         } catch (e) {}
         return r;
@@ -50937,6 +51573,7 @@ spawnEnemy = function (type, x, y) {
             player.staminaRegenDelay = 0;
             player.justDodgeCd = Math.max(0, (player.justDodgeCd || 0) - LITE_JUSTDODGE_CD_CUT);
           }
+          if (ok) { try { liteTutOnJustDodge(); } catch (e) {} }   // BUILD 20261225.2 : 4단계 저스트 회피 성공
         } catch (e) {}
         return ok;
       };
@@ -50982,9 +51619,10 @@ spawnEnemy = function (type, x, y) {
       var nativeSpawn = window.spawnEnemy;
       if (typeof nativeSpawn !== 'function' || nativeSpawn.__liteSpawnWarn) return;
       var wrapped = function () {
+        if (TUT.active && !TUT.__allowSpawn) return null;   // BUILD 20261225.2 : 튜토리얼 동안 일반 스폰 차단
         var en = nativeSpawn.apply(this, arguments);
         try {
-          if (en && en.hp > 0 && typeof gameMode !== 'undefined' && gameMode === 'horde') {
+          if (en && en.hp > 0 && typeof gameMode !== 'undefined' && gameMode === 'horde' && !TUT.active) {
             en.liteSpawnWarn = LITE_SPAWN_WARN_SEC;
             en.liteSpawnWarnMax = LITE_SPAWN_WARN_SEC;
             en.vx = 0; en.vy = 0;
@@ -51110,6 +51748,7 @@ spawnEnemy = function (type, x, y) {
     // Lite 표시 끄기: 함수를 거치지 않고 floatingTexts 에 직접 push 되는 숫자까지 그리기 전에 비운다
     try { if (typeof floatingTexts !== 'undefined' && floatingTexts) floatingTexts.length = 0; } catch (e) {}
     orig.draw();
+    try { liteTutDrawOverlay(); } catch (e) {}
     try { liteDrawFeetBars(); } catch (e) { /* bars must never break the game render */ }
   };
 
@@ -51370,6 +52009,7 @@ spawnEnemy = function (type, x, y) {
     try { closeLobby(); } catch (e) {}
     var ms = $('mode-select-overlay'); if (ms) ms.style.display = 'none';
     try { playSound('magic'); } catch (e) {}
+    if (liteTutNeeded()) { liteTutStart(mode); return; }   // BUILD 20261225.4 : 첫 진입 1회 — 인트로 모달 → 6단계 튜토리얼
     liteStartRun(mode);
   };
 
@@ -51548,6 +52188,7 @@ spawnEnemy = function (type, x, y) {
   /* ---------------------------------------------------------------- Lite pause / inventory buttons */
   window.liteOpenPause = function () {
     if (!liteInRunSafe() || $('lite-pause')) return;
+    if (TUT.phase === 'intro' || TUT.phase === 'leadin' || TUT.phase === 'outro') return;
     LT.paused = true;
     var el = document.createElement('div');
     el.id = 'lite-pause';
@@ -51571,6 +52212,8 @@ spawnEnemy = function (type, x, y) {
   };
   window.liteQuitToMenu = function () {
     var el = $('lite-pause'); if (el) el.remove();
+    if (TUT.active) { TUT.active = false; window.LITE_TUT_ACTIVE = false; TUT.step = 0; liteTutCleanupUi(); }
+    try { TUT.phase = 'idle'; window.LITE_TUT_PHASE = 'idle'; liteTutHideModals(); } catch (e) {}
     LT.paused = false;
     try { releaseAttackHolds(); } catch (e) {}
     LT.stage = 'idle'; LT.windowEnd = 0; LT.cdEnd = 0; LT.zCdEnd = 0; LT.xCdEnd = 0; LT.spinHeld = false; LT.chasing = false; LT.zHoldAutoUntil = 0;
@@ -51877,6 +52520,7 @@ spawnEnemy = function (type, x, y) {
   function liteTrigger2(now) {
     var type = LT.type;
     var inWindow = LT.windowEnd > now;   // 연계 창 안에서 눌러야 증뎀, 그냥 누르면 기본 위력
+    try { if (inWindow && LT.stage !== 'spin') liteTutOnCombo2(); } catch (e) {}   // BUILD 20261225.2 : 5단계 연계 2타
     liteFaceNearest(900);
     if (!inWindow) { liteClearZLink(); try { player.lastZTime = 0; } catch (e) {} }
     try { if (player.cdX > 0) player.cdX = 0; } catch (e) {}
@@ -52169,9 +52813,15 @@ spawnEnemy = function (type, x, y) {
     var lvTxt = 'Lv.' + (player.lv | 0);
     if (d.lv !== lvTxt) { d.lv = lvTxt; var le = $('lite-lv-num'); if (le) le.textContent = (player.lv | 0); }
     if (!br) {
+      if (TUT.active && TUT.phase === 'run') {
+        var tutTag = '튜토리얼', tutStat = 'STEP ' + (TUT.step || 1) + ' / ' + LITE_TUT_STEPS.length;
+        if (d.tag !== tutTag) { d.tag = tutTag; var tgT = $('lite-mode-tag'); if (tgT) tgT.textContent = tutTag; }
+        if (d.stat !== tutStat) { d.stat = tutStat; var seT = $('lite-stat-text'); if (seT) seT.textContent = tutStat; }
+      } else {
       if (d.tag !== '서바이벌') { d.tag = '서바이벌'; var tg = $('lite-mode-tag'); if (tg) tg.textContent = '서바이벌'; }
       var stat = 'WAVE ' + wave + ' · 처치 ' + killCount;
       if (d.stat !== stat) { d.stat = stat; var se = $('lite-stat-text'); if (se) se.textContent = stat; }
+      }
       var xs = Math.round(clamp(player.exp / Math.max(1, player.nextExp), 0, 1) * 100) + '%';
       if (d.xp !== xs) { d.xp = xs; var xe = $('lite-xpfill'); if (xe) xe.style.width = xs; }
     }
@@ -52319,6 +52969,7 @@ spawnEnemy = function (type, x, y) {
           player.stamina = Math.min(player.maxStamina, player.stamina + (player.staminaRegen || 0) * (LITE_STAM_REGEN_MUL - 1) * dtL);
         }
       }
+      if (TUT.active) { try { liteTutTick(now, dtL); } catch (e) {} }   // BUILD 20261225.2 : 6단계 튜토리얼 진행
       if (currentTree !== LT.type && !isPaused) { try { selectSkillTree(LT.type, true); } catch (e) {} }
       if (!isPaused) {
         liteAutoSpendSP();
@@ -52500,7 +53151,22 @@ spawnEnemy = function (type, x, y) {
         baldoSlash: baldoSlashes.length, baldoEvent: baldoEvents.length, baldoPing: baldoPings.length,
         skillLv: SKILL_UPGRADES[LT.type].map(function (n) { return n.lv; }), sp: player.sp, lv: player.lv,
         hp: Math.round(player.hp), maxHp: player.maxHp, stam: Math.round(player.stamina),
-        stun: !!player.staggerTimer, text: document.getElementById('lite-skill-label') ? document.getElementById('lite-skill-label').textContent : ''
+        stun: !!player.staggerTimer, text: document.getElementById('lite-skill-label') ? document.getElementById('lite-skill-label').textContent : '',
+        camZoomAt390: +clamp(390 / LITE_CAM_VIEW_W, LITE_CAM_ZOOM_MIN, 1.05).toFixed(3),
+        camZoomNow: +getCameraZoom().toFixed(3),
+        safeTop: (function () { try { return Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lite-safe-top')) || 0); } catch (e) { return -1; } })(),
+        gameMode: (typeof gameMode !== 'undefined') ? gameMode : '',
+        tutDone: lsGet(LS_TUT, '') === '1',
+        tut: {
+          active: TUT.active, phase: TUT.phase, step: TUT.step, pending: TUT.pendingAdvance, pendingMode: TUT.pendingMode,
+          breatherMs: TUT_BREATHER_MS, leadinMs: TUT_LEADIN_MS,
+          movedPx: Math.round(TUT.movedPx), atkHits: TUT.atkHits, jdPhase: TUT.jdPhase,
+          orbDist: TUT.orb ? Math.round(Math.hypot(TUT.orb.x - player.x, TUT.orb.y - player.y)) : -1,
+          orbDx: TUT.orb ? (TUT.orb.x - player.x) : 0, orbDy: TUT.orb ? (TUT.orb.y - player.y) : 0,
+          hpPct: (player && player.maxHp) ? Math.round(player.hp / player.maxHp * 100) : 0,
+          potions: (typeof getConsumableCount === 'function') ? getConsumableCount('hp_potion') : 0,
+          dummy: !!TUT.dummy
+        }
       };
     }
   };
